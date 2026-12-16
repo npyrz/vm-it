@@ -20,7 +20,7 @@ export function Log() {
             <tbody>{rows.map((e, i) => (
               <tr key={i}>
                 <td className="nowrap soft">{stamp(e.at)}</td>
-                <td style={{ overflowWrap: 'anywhere' }}>{e.bad && <strong>Refused: </strong>}{sentence(e.what).slice(0, -1)}{e.note && <span className="soft"> {e.note}</span>}</td>
+                <td style={{ overflowWrap: 'anywhere' }}>{e.by && <strong>{e.by}: </strong>}{e.bad && <strong>Refused: </strong>}{sentence(e.what).slice(0, -1)}{e.note && <span className="soft"> {e.note}</span>}</td>
                 <td className="soft hide-small nowrap">{e.from}</td>
               </tr>
             ))}</tbody>

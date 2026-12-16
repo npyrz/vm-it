@@ -42,6 +42,26 @@ export function when(iso: string) {
 }
 export const stamp = (iso: string) => `${day.format(new Date(iso))}, ${clock.format(new Date(iso))}`
 
+// ---- setting up an agent ----
+
+/** The address agents should use: Tailscale if there is one, then the machine itself. */
+export function agentURL(listening: string[], port: number) {
+  const web = listening.filter(a => a.endsWith(':' + port))
+  const pick = web.find(a => a.startsWith('100.')) ?? web.find(a => a.startsWith('[fd7a')) ?? `127.0.0.1:${port}`
+  return `http://${pick}/mcp`
+}
+
+/** What to paste where, to give an agent its key. */
+export function agentSetup(machine: string, url: string, key: string) {
+  const name = machine.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'vmit'
+  const auth = `Bearer ${key}`
+  return {
+    claude: `claude mcp add --transport http ${name} ${url} --header "Authorization: ${auth}"`,
+    codex: `[mcp_servers.${name}]\nurl = "${url}"\nhttp_headers = { Authorization = "${auth}" }`,
+    json: JSON.stringify({ mcpServers: { [name]: { type: 'http', url, headers: { Authorization: auth } } } }, null, 2),
+  }
+}
+
 // ---- paths, which follow the machine's rules and not the browser's ----
 
 export const separator = (path: string) => (/^[A-Za-z]:/.test(path) ? '\\' : '/')

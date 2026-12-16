@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('location', { pathname: '/', href: 'http://x/' })
-const { accentOf, accents, ago, baseName, crumbs, freeName, join, kindOf, looksBinary, memory, size, span } = await import('./lib')
+const { accentOf, accents, agentSetup, agentURL, ago, baseName, crumbs, freeName, join, kindOf, looksBinary, memory, size, span } = await import('./lib')
 
 describe('paths follow the machine, not the browser', () => {
   it('joins and splits Windows paths', () => {
@@ -50,6 +50,22 @@ describe('files', () => {
     expect(kindOf('thing')).toBe('file')
     expect(looksBinary(new Uint8Array([65, 0, 66]))).toBe(true)
     expect(looksBinary(new TextEncoder().encode('héllo'))).toBe(false)
+  })
+})
+
+describe('setting up an agent', () => {
+  it('sends it to the Tailscale address', () => {
+    const all = ['127.0.0.1:8420', '[::1]:8420', '192.168.1.5:8443', '[fd7a:115c:a1e0::1]:8420', '100.64.0.7:2222', '100.64.0.7:8420']
+    expect(agentURL(all, 8420)).toBe('http://100.64.0.7:8420/mcp')
+    expect(agentURL(all.slice(0, 4), 8420)).toBe('http://[fd7a:115c:a1e0::1]:8420/mcp')
+    expect(agentURL(all.slice(0, 3), 8420)).toBe('http://127.0.0.1:8420/mcp')
+  })
+  it('gives text that can be pasted as it is', () => {
+    const how = agentSetup('Sam\'s "attic" box', 'http://100.64.0.7:8420/mcp', 'vmit-agent-x')
+    expect(how.claude).toBe('claude mcp add --transport http sam-s-attic-box http://100.64.0.7:8420/mcp --header "Authorization: Bearer vmit-agent-x"')
+    expect(how.codex).toContain('[mcp_servers.sam-s-attic-box]\nurl = "http://100.64.0.7:8420/mcp"')
+    expect(JSON.parse(how.json).mcpServers['sam-s-attic-box'].headers.Authorization).toBe('Bearer vmit-agent-x')
+    expect(agentSetup('屋根裏', 'http://127.0.0.1:1/mcp', 'k').claude).toContain(' vmit http')
   })
 })
 

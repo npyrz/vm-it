@@ -146,4 +146,5 @@ export interface Process { pid: number; name: string; cpu: number; memory: numbe
 export interface ShellInfo { id: string; shell: string; started: string; viewers: number }
 export interface Token { id: string; kind: 'session' | 'app'; label: string; created: string; used: string; me: boolean }
 export interface SSHKey { id: string; label: string; key: string; added: string }
-export interface LogEvent { at: string; what: string; note?: string; from?: string; bad?: boolean }
+export interface Agent { id: string; label: string; folders: string[]; allFolders: boolean; change: boolean; run: boolean; created: string; used?: string }
+export interface LogEvent { at: string; what: string; note?: string; from?: string; by?: string; bad?: boolean }

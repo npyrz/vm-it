@@ -1,22 +1,22 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { del, get, inApp, patch, post, type Guard, type SSHKey, type Token } from '../api'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { ApiError, del, get, inApp, patch, post, type Agent, type Guard, type SSHKey, type Token } from '../api'
 import { useMachine } from '../Desktop'
 import { Icon } from '../icons'
-import { ago, applyLook, copyText, pref, usePoll } from '../lib'
+import { agentSetup, agentURL, ago, applyLook, copyText, pref, usePoll } from '../lib'
 import { Button, Check, Field, Problem, useDesk } from '../ui'
 import type { Win } from '../wm'
 
-const pages = { machine: 'This machine', reach: 'Who can reach it', ssh: 'SSH', guard: 'Guards', devices: 'Signed in', password: 'Password', look: 'Look' }
+const pages = { machine: 'This machine', reach: 'Who can reach it', ssh: 'SSH', agents: 'AI agents', guard: 'Guards', devices: 'Signed in', password: 'Password', look: 'Look' }
 type Page = keyof typeof pages
 
 export function Settings({ win }: { win: Win }) {
   const [page, setPage] = useState<Page>((win.args.page as Page) ?? 'machine')
   const { me } = useMachine()
-  const Show = { machine: MachinePage, reach: Reach, ssh: SSH, guard: Guards, devices: Devices, password: Password, look: Look }[page]
+  const Show = { machine: MachinePage, reach: Reach, ssh: SSH, agents: Agents, guard: Guards, devices: Devices, password: Password, look: Look }[page]
   return (
     <div className="settings">
       <nav aria-label="Settings">{(Object.keys(pages) as Page[]).map(p => <button key={p} type="button" aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{pages[p]}</button>)}</nav>
-      <div className="paper">{me ? <Show /> : 'Loading…'}</div>
+      <div className="paper" key={page}>{me ? <Show /> : 'Loading…'}</div>
     </div>
   )
 }
@@ -108,8 +108,7 @@ function SSH() {
       <Head title="vmit's SSH and file transfer">For machines without their own. It takes keys only, never passwords, and works with ssh, sftp, and apps like WinSCP or Cyberduck.</Head>
       <Check label="Turn it on" checked={c.ssh.enabled} onChange={v => save({ ssh: v })} hint={c.ssh.enabled && !keys.data?.length ? "It starts listening once you've added a key." : undefined} />
       {c.ssh.enabled && !!keys.data?.length && (
-        <div className="field"><label htmlFor="ssh-cmd">Connect with</label><div className="copy"><input id="ssh-cmd" readOnly value={cmd} onFocus={e => e.target.select()} /><Button onClick={async () => say((await copyText(cmd)) ? 'Copied.' : 'Press Ctrl C to copy.')}>Copy</Button></div>
-          <p className="hint">The first time, ssh asks about this fingerprint: <code>{me!.ssh.fingerprint}</code></p></div>
+        <Copy label="Connect with" text={cmd}>The first time, ssh asks about this fingerprint: <code>{me!.ssh.fingerprint}</code></Copy>
       )}
       {c.ssh.enabled && (
         <>
@@ -130,6 +129,98 @@ function SSH() {
 }
 
 const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
+
+const allows = (a: Agent) => [
+  a.allFolders ? 'Opens every folder' : 'Opens ' + a.folders.join(', '), a.change && 'changes files', a.run && 'runs commands',
+].filter(Boolean).join(', ')
+
+function Agents() {
+  const { me } = useMachine()
+  const { ask, say } = useDesk()
+  const list = usePoll(() => get<Agent[]>('api/agents').catch(e => {
+    throw e instanceof ApiError && e.status === 404 ? new Error('This machine runs an older vmit that has no keys for agents yet. Update it first.') : e
+  }), 15_000)
+  const c = me!.config
+  const blank = { label: '', all: false, folders: c.files.shared, change: false, run: false, password: '' }
+  const [form, setForm] = useState(blank)
+  const set = (change: Partial<typeof blank>) => setForm(f => ({ ...f, ...change }))
+  const [error, setError] = useState<string>()
+  const [made, setMade] = useState<{ key: string; agent: Agent }>()
+  const add = async () => {
+    setError(undefined)
+    try {
+      setMade(await post('api/agents', { label: form.label, folders: form.all ? [] : lines(form.folders), allFolders: form.all, change: form.change, run: form.run, password: form.password }))
+      setForm(blank)
+      list.reload()
+    } catch (e) { setError((e as Error).message) }
+  }
+  if (made) return <NewKey secret={made.key} agent={made.agent} done={() => setMade(undefined)} />
+  return (
+    <div className="stack">
+      <Head title="AI agents">Let an agent such as Claude Code, Codex or T3 Code look after this machine for you. Each one gets a key of its own, which does only what you tick here.</Head>
+      <Problem>{list.error}</Problem>
+      {!!list.data?.length && <ul className="list">{list.data.map(a => (
+        <li key={a.id}><div><strong>{a.label}</strong><br /><span className="soft">{allows(a)}. {a.used ? `Last used ${ago(a.used)}` : 'Not used yet'}</span></div>
+          <Button className="small" onClick={async () => {
+            if ((await ask({ title: 'Take the key away?', body: `${a.label} can't use this machine after that, and any command it's running stops.`, ok: 'Take it away', danger: true })) === null) return
+            await del('api/agents/' + a.id).catch(e => say((e as Error).message, true))
+            list.reload()
+          }}>Remove</Button></li>
+      ))}</ul>}
+      <form className="stack" onSubmit={e => { e.preventDefault(); add() }}>
+        <Field label="Name for a new one" value={form.label} maxLength={80} onChange={e => set({ label: e.target.value })} placeholder="T3 Code on my laptop" />
+        {!form.all && (
+          <div className="field"><label htmlFor="agent-folders">Folders it can open</label>
+            <textarea id="agent-folders" rows={3} spellCheck={false} aria-describedby="agent-folders-h" value={form.folders} onChange={e => set({ folders: e.target.value })} placeholder={me!.os === 'windows' ? 'D:\\Shared' : '/srv/shared'} />
+            <p id="agent-folders-h" className="hint">One full path on each line. Folders inside them count too.</p></div>
+        )}
+        <Check label="Let it open everything I can" checked={form.all} onChange={all => set({ all })} hint={form.all ? 'That includes saved passwords, keys and private files, but never vmit\'s own folder.' : undefined} />
+        <Check label="Let it change files" checked={form.change} onChange={change => set({ change })} hint="In those folders, apart from guarded ones. What it deletes goes to the recycle bin." />
+        <Check label="Let it run commands" checked={form.run} disabled={!c.terminal} onChange={run => set({ run })}
+          hint={c.terminal ? 'A command can do anything your account can. The folders above and the guards don\'t limit it.' : 'Shells are turned off on this machine.'} />
+        {form.label && <Field label="This machine's vmit password" type="password" value={form.password} onChange={e => set({ password: e.target.value })} autoComplete="current-password" hint="Asked again because a key keeps working after you sign out." />}
+        <Problem>{error}</Problem>
+        <div><Button type="submit" disabled={!form.label.trim() || !form.password || (!form.all && !lines(form.folders).length)}>Make a key</Button></div>
+      </form>
+    </div>
+  )
+}
+
+function NewKey({ secret, agent, done }: { secret: string; agent: Agent; done: () => void }) {
+  const { me } = useMachine()
+  const url = agentURL(me!.listening, me!.config.port)
+  const how = agentSetup(me!.name, url, secret)
+  const top = useRef<HTMLDivElement>(null)
+  useEffect(() => { top.current!.parentElement!.scrollTop = 0; top.current!.focus({ preventScroll: true }) }, [])
+  return (
+    <div className="stack" ref={top} tabIndex={-1}>
+      <Head title={`The key for ${agent.label}`}>Copy what you need now. The key isn't shown again, and whoever has it can use it, so keep it out of chats and shared files.</Head>
+      {url.startsWith('http://127.') && <p className="problem">vmit can't be reached over Tailscale on this machine, so this address only works for agents running on the machine itself.</p>}
+      <Copy label="Claude Code" text={how.claude}>Run this in a terminal. Add <code>--scope user</code> to have it in every project.</Copy>
+      <Copy label="Codex" text={how.codex}>Add this to <code>~/.codex/config.toml</code>.</Copy>
+      <Copy label="Apps that take JSON" text={how.json}>Most other agents have a settings file with an <code>mcpServers</code> part.</Copy>
+      <Head title="T3 Code and anything else">Add an MCP server over HTTP, with this address and header.</Head>
+      <Copy label="Address" text={url} />
+      <Copy label="Authorization header" text={`Bearer ${secret}`} />
+      <div><Button main onClick={done}>I've copied it</Button></div>
+    </div>
+  )
+}
+
+function Copy({ label, text, children }: { label: string; text: string; children?: ReactNode }) {
+  const { say } = useDesk()
+  const id = useId()
+  return (
+    <div className="field"><label htmlFor={id}>{label}</label>
+      <div className="copy">
+        {text.includes('\n')
+          ? <textarea id={id} readOnly rows={Math.min(12, text.split('\n').length)} wrap="off" value={text} onFocus={e => e.target.select()} />
+          : <input id={id} readOnly value={text} onFocus={e => e.target.select()} />}
+        <Button aria-label={`Copy: ${label}`} onClick={async () => say((await copyText(text)) ? 'Copied.' : 'Press Ctrl C to copy.')}>Copy</Button>
+      </div>
+      {children && <p className="hint">{children}</p>}</div>
+  )
+}
 
 function Guards() {
   const { me } = useMachine()

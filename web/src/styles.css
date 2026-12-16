@@ -313,8 +313,9 @@ hr { margin: 3px 2px; border: 0; border-top: 1px solid var(--case-down); border-
 .list li { display: flex; gap: 10px; align-items: center; padding: 8px 10px }
 .list li + li { border-top: 1px solid var(--rule) }
 .list li > div { flex: 1; overflow-wrap: anywhere }
-.copy { display: flex; gap: 6px }
-.copy input { font-family: var(--pixel); font-size: 11px }
+.copy { display: flex; gap: 6px; align-items: start }
+.copy input, .copy textarea { font-family: var(--pixel); font-size: 11px }
+.copy textarea { resize: none; line-height: 1.5 }
 
 /* ---- all machines, in the desktop app ---- */
 .hub { position: absolute; inset: 0; overflow: auto; display: grid; place-content: center; justify-items: center; gap: 28px; padding: 24px }
