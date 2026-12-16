@@ -177,7 +177,7 @@ func TestAgentsCanLook(t *testing.T) {
 	wantText(t, "machine_info", out, "testbox", work, "Changing files: no", "Running commands: no", "recorder.exe", "Don't restart it")
 	out, _ = call("list_folder", nil)
 	wantText(t, "places", out, work)
-	if strings.Contains(out, "private") {
+	if strings.Contains(out, filepath.Dir(secret)) {
 		t.Errorf("places shows too much: %s", out)
 	}
 	out, _ = call("list_folder", map[string]any{"path": work})
