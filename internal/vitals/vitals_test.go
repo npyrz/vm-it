@@ -29,6 +29,18 @@ func TestReadingLooksLikeAMachine(t *testing.T) {
 	}
 }
 
+func TestTrafficIsCountedOnce(t *testing.T) {
+	for name, want := range map[string]bool{
+		"eth0": true, "wlp3s0": true, "en0": true, "Wi-Fi": true, "Ethernet 2": true,
+		"lo": false, "lo0": false, "Loopback Pseudo-Interface 1": false, "tailscale0": false, "Tailscale": false,
+		"utun4": false, "docker0": false, "vEthernet (WSL)": false,
+	} {
+		if leaves(name) != want {
+			t.Errorf("%s: want %v", name, want)
+		}
+	}
+}
+
 func TestProcessesIncludeThisOne(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

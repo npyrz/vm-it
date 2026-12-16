@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -169,8 +170,13 @@ func (s *Sampler) sample() {
 	if v, err := mem.VirtualMemory(); err == nil {
 		r.Now.Mem, r.MemUsed = v.UsedPercent, v.Used
 	}
-	if n, err := net.IOCounters(false); err == nil && len(n) > 0 {
-		down, up := n[0].BytesRecv, n[0].BytesSent
+	if n, err := net.IOCounters(true); err == nil && len(n) > 0 {
+		var down, up uint64
+		for _, i := range n {
+			if leaves(i.Name) {
+				down, up = down+i.BytesRecv, up+i.BytesSent
+			}
+		}
 		if secs := now.Sub(s.prevAt).Seconds(); !s.prevAt.IsZero() && secs > 0 && down >= s.prevDown && up >= s.prevUp {
 			r.Now.Down, r.Now.Up = float64(down-s.prevDown)/secs, float64(up-s.prevUp)/secs
 		}
@@ -231,6 +237,22 @@ func disks() []Disk {
 		}
 	}
 	return out
+}
+
+// leaves says whether an interface's traffic leaves the machine by itself.
+// Loopback doesn't, and what goes through a tunnel or a virtual switch is
+// counted again on the real interface under it.
+func leaves(name string) bool {
+	name = strings.ToLower(name)
+	if name == "lo" || name == "lo0" {
+		return false
+	}
+	for _, p := range []string{"loopback", "docker", "br-", "bridge", "veth", "virbr", "utun", "tun", "tap", "wg", "tailscale", "zt"} {
+		if strings.HasPrefix(name, p) {
+			return false
+		}
+	}
+	return true
 }
 
 // Process is one row of the task list.

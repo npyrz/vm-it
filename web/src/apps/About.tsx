@@ -10,7 +10,7 @@ export function About() {
       <p>Spare hardware, put back to work. vmit runs on the system this machine already has and gives you its files, a shell and its vitals from anywhere you can reach it.</p>
       {me && <p className="soft">{me.name}: {me.machine.cpu || me.machine.arch}, {memory(me.machine.memory)} of memory, {me.machine.system}.</p>}
       <p>The hills on the desktop are made from this machine's name, the sky follows its clock, and more windows light up in the village when it's busy.</p>
-      <p><a href="https://github.com/npyrz/vm-it" target="_blank" rel="noreferrer">Source code and guide</a>. MIT licence.</p>
+      <p><a href="https://github.com/npyrz/vm-it" target="_blank" rel="noreferrer">Source code and guide</a>. MIT licence, and <a href="./licences.txt" target="_blank">the work it builds on</a>.</p>
     </div>
   )
 }
