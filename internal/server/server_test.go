@@ -60,7 +60,10 @@ func newRig(t *testing.T) *rig {
 	g.s = &Server{Version: "test", Cfg: cfg, Auth: a, Log: audit.Open(dir), Files: files.New(cfg, dir), Term: term.NewManager(),
 		Vitals: vitals.Start(ctx), Assets: fstest.MapFS{"index.html": {Data: []byte("<p>ui")}, "assets/a.js": {Data: []byte("1")}},
 		// Nothing in this suite may ever reach a real power command.
-		Run: func(name string, args ...string) error { g.ran = append(g.ran, name+" "+strings.Join(args, " ")); return nil },
+		Run: func(name string, args ...string) error {
+			g.ran = append(g.ran, name+" "+strings.Join(args, " "))
+			return nil
+		},
 	}
 	g.web = httptest.NewServer(g.s.Handler())
 	jar, _ := cookiejar.New(nil)
