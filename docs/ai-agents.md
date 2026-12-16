@@ -14,6 +14,8 @@ They could use SSH instead, like you can. The difference is the limits: over SSH
 
 It never gets a way to restart the machine, end a program, empty the recycle bin, make share links or change vmit's settings. It can't open vmit's own folder either, even if you let it open everything. Everything it changes, runs or gets refused is in the Logbook, under its name.
 
+![The Logbook: Claude Code moved two recipes, edited a file, and was refused one outside its folders](images/logbook.png)
+
 [Guards](settings.md#guards) count for agents too: guarded folders are read-only, and the agent is told what to leave alone.
 
 > **Commands go around all of that.** A command runs as your account, so your folders and guards don't limit it. Only allow it on a machine where you'd let the agent use a shell. Likewise, guards don't protect anything from an agent that can also get in with SSH.
