@@ -66,6 +66,13 @@ func (s *Server) Handler() http.Handler {
 	open.HandleFunc("POST /api/pair", s.pair)
 	open.HandleFunc("GET /s/{key}", s.sharePage)
 	open.HandleFunc("GET /s/{key}/get", s.shareGet)
+	agents := s.mcp()
+	for _, method := range []string{"GET", "POST", "DELETE"} {
+		open.Handle(method+" /mcp", agents)
+	}
+	// Agents look here for another way to sign in. There is none, and answering
+	// with the web page makes some of them forget the key they have.
+	open.HandleFunc("GET /.well-known/", http.NotFound)
 	open.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) { ServeUI(w, r, s.Assets) })
 
 	in := http.NewServeMux() // everything here needs a signed-in user
@@ -184,8 +191,13 @@ func fail(w http.ResponseWriter, code int, err error) {
 	json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 }
 
-// failed picks the status and wording for an error from the packages below.
 func failed(w http.ResponseWriter, err error) {
+	code, msg := explain(err)
+	fail(w, code, msg)
+}
+
+// explain picks the status and wording for an error from the packages below.
+func explain(err error) (code int, msg error) {
 	is := func(list ...error) bool {
 		for _, e := range list {
 			if errors.Is(err, e) {
@@ -195,9 +207,9 @@ func failed(w http.ResponseWriter, err error) {
 		return false
 	}
 	var big *http.MaxBytesError
-	code, msg := http.StatusInternalServerError, err
+	code, msg = http.StatusInternalServerError, err
 	switch {
-	case is(guard.ErrPath, guard.ErrPower, guard.ErrProcess, files.ErrOutside, files.ErrRoot):
+	case is(guard.ErrPath, guard.ErrPower, guard.ErrProcess, files.ErrOutside, files.ErrRoot, files.ErrOwn):
 		code = http.StatusForbidden
 	case is(files.ErrExists, files.ErrChanged, auth.ErrAlreadySetUp, auth.ErrNotSetUp):
 		code = http.StatusConflict
@@ -216,7 +228,7 @@ func failed(w http.ResponseWriter, err error) {
 	case errors.As(err, &big):
 		code, msg = http.StatusRequestEntityTooLarge, errors.New("that's too big")
 	}
-	fail(w, code, msg)
+	return code, msg
 }
 
 func take(w http.ResponseWriter, r *http.Request, v any) bool {

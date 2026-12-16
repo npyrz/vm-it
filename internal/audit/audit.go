@@ -1,6 +1,6 @@
 // Package audit keeps a plain list of who did what: sign-ins, deletions, share
-// links, ended processes, power actions. It never records passwords, file
-// contents or what was typed into a shell.
+// links, ended processes, power actions, and what agents did. It never records
+// passwords, file contents or what a person typed into a shell.
 package audit
 
 import (
@@ -19,6 +19,7 @@ type Event struct {
 	What string    `json:"what"`           // e.g. "signed in"
 	Note string    `json:"note,omitempty"` // e.g. a file name
 	From string    `json:"from,omitempty"` // address it came from
+	By   string    `json:"by,omitempty"`   // the agent that did it, if it wasn't a person
 	Bad  bool      `json:"bad,omitempty"`  // refused or failed
 }
 

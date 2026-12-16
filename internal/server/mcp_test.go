@@ -1,0 +1,261 @@
+package server
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf16"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/npyrz/vm-it/internal/auth"
+	"github.com/npyrz/vm-it/internal/config"
+)
+
+type withKey string
+
+func (k withKey) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+string(k))
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// agent connects the way a real one does, and returns a way to call tools.
+func (g *rig) agent(a auth.Agent) (key string, call func(tool string, args map[string]any) (string, bool), tools []string) {
+	g.Helper()
+	if a.Label == "" {
+		a.Label = fmt.Sprintf("agent %d", len(g.s.Auth.Agents())+1)
+	}
+	key, _, err := g.s.Auth.AddAgent(a)
+	if err != nil {
+		g.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	g.Cleanup(cancel)
+	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil)
+	conn, err := client.Connect(ctx, &mcp.StreamableClientTransport{Endpoint: g.web.URL + "/mcp", HTTPClient: &http.Client{Transport: withKey(key)}}, nil)
+	if err != nil {
+		g.Fatal(err)
+	}
+	g.Cleanup(func() { conn.Close() })
+	list, err := conn.ListTools(ctx, nil)
+	if err != nil {
+		g.Fatal(err)
+	}
+	for _, t := range list.Tools {
+		tools = append(tools, t.Name)
+	}
+	return key, func(tool string, args map[string]any) (string, bool) {
+		g.Helper()
+		res, err := conn.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
+		if err != nil {
+			return err.Error(), false
+		}
+		out := ""
+		for _, c := range res.Content {
+			switch c := c.(type) {
+			case *mcp.TextContent:
+				out += c.Text
+			case *mcp.ImageContent:
+				out += "[" + c.MIMEType + "]"
+			}
+		}
+		return out, !res.IsError
+	}, tools
+}
+
+func (g *rig) file(name, text string) string {
+	g.Helper()
+	p := filepath.Join(g.root, name)
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		g.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		g.Fatal(err)
+	}
+	return p
+}
+
+func wantText(t *testing.T, what, got string, parts ...string) {
+	t.Helper()
+	for _, p := range parts {
+		if !strings.Contains(got, p) {
+			t.Errorf("%s: no %q in:\n%s", what, p, got)
+		}
+	}
+}
+
+func TestAgentKeysOpenNothingElse(t *testing.T) {
+	g := newRig(t).setUp()
+	key, _, _ := g.agent(auth.Agent{All: true, Change: true, Run: true})
+	stranger := &http.Client{}
+	for _, x := range [][2]string{
+		{"GET", "/api/me"}, {"GET", "/api/files?path=" + g.root}, {"GET", "/api/shell"}, {"GET", "/api/tokens"}, {"GET", "/api/log"},
+		{"PATCH", "/api/settings"}, {"POST", "/api/power"}, {"POST", "/api/ssh/keys"}, {"POST", "/api/shares"}, {"POST", "/api/logout"},
+	} {
+		var body any
+		if x[0] != "GET" {
+			body = map[string]any{}
+		}
+		if code, text, _ := g.req(stranger, x[0], x[1], body, "Authorization", "Bearer "+key); code != 401 {
+			t.Errorf("%s %s with an agent's key: %d %s", x[0], x[1], code, text)
+		}
+		if code, text, _ := g.req(stranger, x[0], x[1], body, "Cookie", g.s.cookie()+"="+key); code != 401 {
+			t.Errorf("%s %s with an agent's key as a cookie: %d %s", x[0], x[1], code, text)
+		}
+	}
+	if _, text, _ := g.req(stranger, "GET", "/api/hello", nil, "Authorization", "Bearer "+key); !strings.Contains(text, `"signedIn":false`) {
+		t.Errorf("hello takes an agent for a person: %s", text)
+	}
+}
+
+func TestOnlyAgentKeysOpenMCP(t *testing.T) {
+	g := newRig(t).setUp()
+	hi := map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+	accept := []string{"Accept", "application/json, text/event-stream"}
+	app, _, _ := g.s.Auth.Issue(auth.KindApp, "desk")
+	for what, head := range map[string][]string{
+		"nothing": nil, "the desktop app's key": {"Authorization", "Bearer " + app}, "a made-up key": {"Authorization", "Bearer vmit-agent-nope"},
+	} {
+		// g.c is signed in, so its cookie goes along each time.
+		if code, _, _ := g.req(g.c, "POST", "/mcp", hi, append(head, accept...)...); code != 401 {
+			t.Errorf("with %s: %d", what, code)
+		}
+	}
+	key, call, _ := g.agent(auth.Agent{All: true})
+	if code, text, _ := g.req(&http.Client{}, "POST", "/mcp", hi, append(accept, "Authorization", "Bearer "+key)...); code != 200 || !strings.Contains(text, "machine_info") {
+		t.Errorf("with its key: %d %s", code, text)
+	}
+	// A web page can't borrow it, even if it somehow learned the key.
+	if code, _, _ := g.req(&http.Client{}, "POST", "/mcp", hi, append(accept, "Authorization", "Bearer "+key, "Origin", "https://evil.example")...); code != 403 {
+		t.Errorf("from another website: %d", code)
+	}
+	if _, ok := call("machine_info", nil); !ok {
+		t.Fatal("machine_info failed")
+	}
+	g.s.Auth.RemoveAgent(g.s.Auth.Agents()[0].ID)
+	if out, ok := call("machine_info", nil); ok {
+		t.Errorf("a connected agent goes on after its key is taken away: %s", out)
+	}
+}
+
+// Some agents give up on their key when they get a web page here.
+func TestNoOtherWayToSignInIsAdvertised(t *testing.T) {
+	g := newRig(t).setUp()
+	for _, p := range []string{"/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-authorization-server", "/.well-known/openid-configuration"} {
+		if code, _, _ := g.req(&http.Client{}, "GET", p, nil); code != 404 {
+			t.Errorf("%s: %d", p, code)
+		}
+	}
+	if _, _, head := g.req(&http.Client{}, "POST", "/mcp", map[string]any{}); head.Get("WWW-Authenticate") != "" {
+		t.Errorf("WWW-Authenticate: %s", head.Get("WWW-Authenticate"))
+	}
+}
+
+func TestAgentsCanLook(t *testing.T) {
+	g := newRig(t).setUp()
+	g.s.Cfg.Update(func(c *config.Config) {
+		c.Guard = config.Guard{Power: true, Processes: []string{"recorder.exe"}, Paths: []string{filepath.Join(g.root, "work", "live")}}
+	})
+	work := filepath.Join(g.root, "work")
+	g.file("work/b.txt", "one\ntwo\nthree\n")
+	g.file("work/live/x.bin", "\x00\x01")
+	g.file("work/dot.png", "\x89PNG")
+	secret := g.file("private/key.txt", "secret")
+	_, call, tools := g.agent(auth.Agent{Label: "reader", Folders: []string{work}})
+
+	if got := strings.Join(tools, " "); got != "list_folder list_programs machine_info read_file" {
+		t.Errorf("tools: %s", got)
+	}
+	out, _ := call("machine_info", nil)
+	wantText(t, "machine_info", out, "testbox", work, "Changing files: no", "Running commands: no", "recorder.exe", "Don't restart it")
+	out, _ = call("list_folder", nil)
+	wantText(t, "places", out, work)
+	if strings.Contains(out, "private") {
+		t.Errorf("places shows too much: %s", out)
+	}
+	out, _ = call("list_folder", map[string]any{"path": work})
+	wantText(t, "list_folder", out, "3 entries", "b.txt", "live"+string(filepath.Separator)+"\t(read-only)")
+	out, _ = call("list_folder", map[string]any{"path": work, "name": "B.T"})
+	wantText(t, "list_folder by name", out, "1 entries", "b.txt")
+	out, _ = call("list_programs", map[string]any{"limit": 5})
+	wantText(t, "list_programs", out, "5 shown")
+	if out, ok := call("read_file", map[string]any{"path": filepath.Join(work, "b.txt"), "start": 2, "lines": 1}); !ok || !strings.HasPrefix(out, "two\n") || !strings.Contains(out, "start=3") {
+		t.Errorf("read_file: %v %s", ok, out)
+	}
+	if out, ok := call("read_file", map[string]any{"path": filepath.Join(work, "dot.png")}); !ok || out != "[image/png]" {
+		t.Errorf("picture: %v %s", ok, out)
+	}
+	if out, ok := call("read_file", map[string]any{"path": filepath.Join(work, "live", "x.bin")}); ok {
+		t.Errorf("a binary file: %s", out)
+	}
+
+	for _, p := range []string{secret, filepath.Join(g.s.Cfg.Path())} {
+		if out, ok := call("read_file", map[string]any{"path": p}); ok {
+			t.Errorf("read %s: %s", p, out)
+		}
+	}
+	e := g.s.Log.Recent(1)[0]
+	if !e.Bad || e.By != "reader" || !strings.Contains(e.What, "read_file") {
+		t.Errorf("the refusal isn't in the logbook: %+v", e)
+	}
+	if out, ok := call("write_file", map[string]any{"path": filepath.Join(work, "c.txt"), "text": "x"}); ok {
+		t.Errorf("a reader could write: %s", out)
+	}
+}
+
+func TestReadText(t *testing.T) {
+	read := func(s string, start, count int, end bool) string {
+		body, note, err := readText(strings.NewReader(s), int64(len(s)), start, count, end)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return body + "|" + note
+	}
+	for _, x := range []struct {
+		in           string
+		start, count int
+		end          bool
+		want         string
+	}{
+		{"", 1, 9, false, "|The file is empty."},
+		{"a\nb\nc", 1, 9, false, "a\nb\nc\n|"},
+		{"a\r\nb\r\n", 1, 9, false, "a\nb\n|"},
+		{"a\nb\nc\n", 1, 3, false, "a\nb\nc\n|"},
+		{"a\nb\nc\n", 1, 2, false, "a\nb\n|That was lines 1 to 2. There's more: go on with start=3."},
+		{"a\nb\nc\n", 9, 2, false, "|The file has only 3 lines."},
+		{"a\nb\nc\n", 0, 2, true, "b\nc\n|Those were the last 2 lines."},
+		{"a\nb\nc\n", 0, 9, true, "a\nb\nc\n|"},
+		{"a\x00b", 1, 9, false, "error: that isn't a text file (3 bytes)"},
+	} {
+		if got := read(x.in, x.start, x.count, x.end); got != x.want {
+			t.Errorf("%q from %d, %d lines, end %v: got %q, want %q", x.in, x.start, x.count, x.end, got, x.want)
+		}
+	}
+
+	wide := "\xFF\xFE"
+	for _, u := range utf16.Encode([]rune("héllo\r\nworld\r\n")) {
+		wide += string([]byte{byte(u), byte(u >> 8)})
+	}
+	if got := read(wide, 1, 9, false); got != "héllo\nworld\n|" {
+		t.Errorf("UTF-16: %q", got)
+	}
+
+	long := strings.Repeat("x", maxText*2)
+	if got := read(long+"\nend\n", 1, 9, false); len(got) > maxText+200 || !strings.Contains(got, "Cut off in line 1") {
+		t.Errorf("a very long line: %d characters, %q", len(got), got[max(len(got)-80, 0):])
+	}
+	many := strings.Repeat("0123456789abcde\n", maxText/8)
+	got := read(many, 1, 1e9, false)
+	if _, note, _ := strings.Cut(got, "|"); len(got) > maxText+200 || note != "That was lines 1 to 4096. There's more: go on with start=4097." {
+		t.Errorf("a long file: %d characters, %q", len(got), note)
+	}
+	if got := read(many, 0, 1e9, true); len(got) > maxText+200 || !strings.HasPrefix(got, "0123456789abcde\n") || !strings.Contains(got, "the last 4095 lines") {
+		t.Errorf("the end of a long file: %d characters, %q", len(got), got[max(len(got)-60, 0):])
+	}
+}
