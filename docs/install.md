@@ -11,6 +11,7 @@ vmit has two sides. The **spare machine** runs it in the background. The **compu
 - [Really old machines](#really-old-machines)
 - [Updating](#updating)
 - [Removing](#removing)
+- [Windows won't let it run](#windows-wont-let-it-run)
 - [When something's wrong](#when-somethings-wrong)
 
 ## Windows
@@ -30,6 +31,8 @@ What that changes on the machine:
 - It adds one firewall rule called `vmit` that lets in Tailscale addresses. With `--lan`, also your home network.
 
 To choose options with the one-line installer, set them first: `$env:VMIT_ARGS = '--lan'`.
+
+If the machine has Smart App Control on, [read this first](#windows-wont-let-it-run).
 
 <details><summary>Installing by hand</summary>
 
@@ -138,6 +141,17 @@ vmit uninstall        # with sudo on Linux and macOS; as administrator on Window
 ```
 
 That removes the service and the firewall rule, and tells you where the program and your settings are, in case you want to delete those too. The settings folder also holds vmit's recycle bin, so look in there first.
+
+## Windows won't let it run
+
+vmit isn't signed with a certificate that Windows recognises yet. That matters on machines with **Smart App Control** on, a Windows 11 setting that blocks programs Windows doesn't know. You'll find it under *Windows Security → App & browser control → Smart App Control*. It can let you run the installer and still block vmit when it starts in the background. If that happens, the installer takes vmit off again and says so; only the settings folder is left.
+
+You can't make an exception for one program ([Microsoft's FAQ](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003)). So the choice is:
+
+- **Leave it on**, and don't use vmit on that machine for now.
+- **Turn it off**, and install again. This takes away a layer of protection from the whole machine, not just for vmit. On some versions of Windows you can't turn it back on without resetting Windows, so read what the switch says first.
+
+If it was a company policy or your antivirus instead, the message says that. Ask whoever manages the machine, or check the download against `SHA256SUMS` and allow it in your antivirus.
 
 ## When something's wrong
 

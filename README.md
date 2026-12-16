@@ -24,6 +24,8 @@ Windows 10 or 11, in a terminal opened with *Run as administrator*:
 irm https://raw.githubusercontent.com/npyrz/vm-it/main/scripts/install.ps1 | iex
 ```
 
+(If that machine has Smart App Control on, [Windows may block it](docs/install.md#windows-wont-let-it-run).)
+
 It starts at boot from now on, even when nobody signs in. At the end it prints an address and a setup code.
 
 **2. Open the address**, type the code and choose a password.
@@ -61,7 +63,7 @@ Every machine gets its own colour and landscape, made from its name. The sky fol
 irm https://raw.githubusercontent.com/npyrz/vm-it/main/scripts/desktop.ps1 | iex
 ```
 
-Or download `vmit-desktop-windows-amd64.exe` from the [latest release](https://github.com/npyrz/vm-it/releases/latest). It isn't signed with a paid certificate, so Windows may ask you to confirm: *More info*, then *Run anyway*.
+Or download `vmit-desktop-windows-amd64.exe` from the [latest release](https://github.com/npyrz/vm-it/releases/latest). It isn't signed yet, so Windows may ask you to confirm: *More info*, then *Run anyway*. If your computer has Smart App Control on, [Windows may refuse to run it at all](docs/install.md#windows-wont-let-it-run).
 
 **macOS and Linux:** run `vmit desk`. It opens the same app in a window of Chrome, Edge, Brave or Chromium, or in a browser tab.
 

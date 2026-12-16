@@ -33,4 +33,8 @@
   $link.Description = 'Your spare machines, in one place'
   $link.Save()
   Write-Host 'Done. Look for vmit in the Start menu.'
+  $ci = Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -ErrorAction SilentlyContinue
+  if ($ci.VerifiedAndReputablePolicyState -eq 1) {
+    Write-Host 'Smart App Control is on here, so Windows may refuse to open it: https://github.com/npyrz/vm-it/blob/main/docs/install.md#windows-wont-let-it-run' -ForegroundColor Yellow
+  }
 }

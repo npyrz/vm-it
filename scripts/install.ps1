@@ -32,7 +32,9 @@
       throw "The download doesn't match its checksum, so it wasn't installed. Try again."
     }
     $more = @(); if ($env:VMIT_ARGS) { $more = $env:VMIT_ARGS -split ' ' }
-    & $exe install @more
+    try { & $exe install @more } catch {
+      throw "Windows wouldn't start vmit: $($_.Exception.Message) What you can do: https://github.com/npyrz/vm-it/blob/main/docs/install.md#windows-wont-let-it-run"
+    }
   } finally {
     Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
   }
