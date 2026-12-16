@@ -16,6 +16,14 @@ func inside(path, root string) bool { return guard.Within(root, path) }
 func (m *Manager) Places() []Place {
 	cfg := m.cfg.Get()
 	out := []Place{}
+	if m.only != nil {
+		for _, f := range m.only {
+			if _, err := m.resolve(f); err == nil {
+				out = append(out, Place{Name: filepath.Base(f), Path: f, Kind: "folder"})
+			}
+		}
+		return out
+	}
 	if len(cfg.Files.Roots) == 0 {
 		if home, err := os.UserHomeDir(); err == nil {
 			out = append(out, Place{Name: "Home", Path: home, Kind: "home"})

@@ -33,6 +33,7 @@ var (
 	ErrIntoSelf = errors.New("a folder can't go inside itself")
 	ErrRoot     = errors.New("that's a top-level folder, so it can't be changed here")
 	ErrChanged  = errors.New("the file changed on the machine since you opened it")
+	ErrOwn      = errors.New("that folder holds this machine's keys and settings, so agents can't use it")
 )
 
 type Entry struct {
@@ -66,16 +67,51 @@ type Place struct {
 type Manager struct {
 	cfg     *config.Store
 	dataDir string
-	binMu   sync.Mutex
-	shareMu sync.Mutex
+	*locks
+
+	// Set on the narrower view that agents get.
+	agent bool
+	only  []string
 }
+
+type locks struct{ binMu, shareMu sync.Mutex }
 
 func New(cfg *config.Store, dataDir string) *Manager {
 	abs, err := filepath.Abs(dataDir)
 	if err != nil {
 		abs = dataDir
 	}
-	return &Manager{cfg: cfg, dataDir: abs}
+	return &Manager{cfg: cfg, dataDir: abs, locks: &locks{}}
+}
+
+// ForAgent is a view of the same files for a program that isn't trusted as much
+// as a person. It can't leave folders, unless all is set, and it can never open
+// or move vmit's own folder: whoever can change that can lift their own limits.
+func (m *Manager) ForAgent(folders []string, all bool) *Manager {
+	v := *m
+	v.agent, v.only = true, slices.Clone(folders)
+	if all {
+		v.only = nil
+	} else if v.only == nil {
+		v.only = []string{}
+	}
+	return &v
+}
+
+// Folder checks that path is a folder that could be given to an agent.
+func (m *Manager) Folder(path string) (string, error) {
+	p, err := m.ForAgent(nil, true).resolve(path)
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(p)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", errors.New("that's a file, not a folder")
+	}
+	return p, nil
 }
 
 // resolve turns a path from a request into one that's safe to open.
@@ -89,24 +125,42 @@ func (m *Manager) resolve(path string) (string, error) {
 		// the account's credentials elsewhere or open raw devices.
 		return "", ErrOutside
 	}
+	if strings.ContainsRune(clean[len(filepath.VolumeName(clean)):], ':') && runtime.GOOS == "windows" {
+		// name:stream is another way to write a path, which no check expects.
+		return "", ErrName
+	}
 	roots := m.cfg.Get().Files.Roots
-	if len(roots) == 0 {
+	if len(roots) == 0 && !m.agent {
 		return clean, nil
 	}
 	real, err := realPath(clean)
 	if err != nil {
 		return "", err
 	}
-	for _, r := range roots {
-		rr, err := evalLinks(r)
-		if err != nil {
-			continue
-		}
-		if guard.Within(rr, real) {
-			return clean, nil
-		}
+	if len(roots) > 0 && !withinAny(roots, real) || m.only != nil && !withinAny(m.only, real) {
+		return "", ErrOutside
 	}
-	return "", ErrOutside
+	if m.agent && (inside(clean, m.dataDir) || inside(real, realOr(m.dataDir))) {
+		return "", ErrOwn
+	}
+	return clean, nil
+}
+
+// withinAny reports whether real is in one of the folders, going by where they
+// really are.
+func withinAny(folders []string, real string) bool {
+	return slices.ContainsFunc(folders, func(f string) bool {
+		rf, err := evalLinks(f)
+		return err == nil && guard.Within(rf, real)
+	})
+}
+
+// realOr is where path really leads, or path itself if that can't be told.
+func realOr(path string) string {
+	if real, err := realPath(path); err == nil {
+		return real
+	}
+	return path
 }
 
 // realPath follows symlinks in as much of path as exists, so a new file inside
@@ -143,10 +197,14 @@ func (m *Manager) writable(path string) (string, error) {
 	if filepath.Dir(p) == p {
 		return "", ErrRoot
 	}
-	for _, r := range m.cfg.Get().Files.Roots {
-		if guard.Within(p, r) {
+	for _, r := range slices.Concat(m.cfg.Get().Files.Roots, m.only) {
+		if guard.Within(p, r) || m.agent && guard.Within(realOr(p), realOr(r)) {
 			return "", ErrRoot
 		}
+	}
+	// Moving a folder above vmit's own would put that one somewhere unwatched.
+	if m.agent && (inside(m.dataDir, p) || inside(realOr(m.dataDir), realOr(p))) {
+		return "", ErrOwn
 	}
 	if m.guarded(p, guard.Path) {
 		return "", guard.ErrPath
