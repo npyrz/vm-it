@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/aymanbagabas/go-pty v0.2.3
+	github.com/coder/websocket v1.8.16
 	github.com/gliderlabs/ssh v0.3.8
 	github.com/pkg/sftp v1.13.13
 	github.com/shirou/gopsutil/v4 v4.26.11

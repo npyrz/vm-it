@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{if .Share}}{{.Share.Name}}{{else}}Link ended{{end}}</title>
+<style>
+  body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #1d1a29; font: 16px/1.5 "IBM Plex Sans", system-ui, sans-serif; color: #1d1a29 }
+  main { width: min(26rem, calc(100vw - 2rem)); background: #c9c5d6; border: 2px solid; border-color: #f1eff7 #6f6984 #6f6984 #f1eff7; outline: 1px solid #0f0d17 }
+  h1 { margin: 0; padding: .5rem .75rem; font-size: 1rem; background: #f2a93b }
+  div { padding: 1.25rem .75rem }
+  p { margin: 0 0 1rem; overflow-wrap: anywhere }
+  strong { font-size: 1.25rem }
+  a { display: block; padding: .75rem; text-align: center; font-weight: 600; color: inherit; text-decoration: none; background: #dedbe8; border: 2px solid; border-color: #f1eff7 #6f6984 #6f6984 #f1eff7 }
+  a:active { border-color: #6f6984 #f1eff7 #f1eff7 #6f6984 }
+  a:focus-visible { outline: 3px solid #3457d5; outline-offset: 2px }
+</style>
+<main>
+  <h1>{{.Machine}}</h1>
+  <div>
+  {{- with .Share}}
+    <p><strong>{{.Name}}</strong><br>{{if .Dir}}A folder, sent as a zip.{{else}}{{$.Size}}.{{end}}{{if $.Left}} This link works for {{$.Left}} more.{{end}}</p>
+    <a href="{{.Key}}/get">Download</a>
+  {{- else}}
+    <p><strong>This link has ended.</strong></p>
+    <p>It expired, reached its download limit, or was turned off. Ask the person who sent it for a new one.</p>
+  {{- end}}
+  </div>
+</main>

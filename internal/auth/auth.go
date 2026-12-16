@@ -404,3 +404,12 @@ func clip(s string, n int) string {
 	}
 	return string(r)
 }
+
+// Valid reports whether a token is still good, by its ID.
+func (s *Store) Valid(id string) (valid bool) {
+	now := s.now()
+	s.read(func(st state) {
+		valid = slices.ContainsFunc(st.Tokens, func(t Token) bool { return t.ID == id && !expired(t, now) })
+	})
+	return valid
+}

@@ -528,3 +528,13 @@ func zipTree(z *zip.Writer, root, base string) error {
 		return err
 	})
 }
+
+// Check reports whether a path exists and may be read here.
+func (m *Manager) Check(path string) error {
+	p, err := m.resolve(path)
+	if err != nil {
+		return err
+	}
+	_, err = os.Stat(p)
+	return err
+}
