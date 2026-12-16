@@ -259,3 +259,75 @@ func TestReadText(t *testing.T) {
 		t.Errorf("the end of a long file: %d characters, %q", len(got), got[max(len(got)-60, 0):])
 	}
 }
+
+func TestAgentsCanChangeFiles(t *testing.T) {
+	g := newRig(t).setUp()
+	work := filepath.Join(g.root, "work")
+	g.s.Cfg.Update(func(c *config.Config) { c.Guard.Paths = []string{filepath.Join(work, "live")} })
+	live := g.file("work/live/x.txt", "live")
+	outside := g.file("private/key.txt", "secret")
+	_, call, tools := g.agent(auth.Agent{Label: "writer", Folders: []string{work}, Change: true})
+	if got := strings.Join(tools, " "); got != "edit_file list_folder list_programs machine_info make_folder move move_to_bin read_file write_file" {
+		t.Errorf("tools: %s", got)
+	}
+	in := func(name string) string { return filepath.Join(work, filepath.FromSlash(name)) }
+	must := func(tool string, args m) {
+		t.Helper()
+		if out, ok := call(tool, args); !ok {
+			t.Errorf("%s %v: %s", tool, args, out)
+		}
+	}
+	mustNot := func(why, tool string, args m) {
+		t.Helper()
+		if out, ok := call(tool, args); ok {
+			t.Errorf("%s %v worked: %s; but %s", tool, args, out, why)
+		}
+	}
+	holds := func(path, want string) {
+		t.Helper()
+		if raw, _ := os.ReadFile(path); string(raw) != want {
+			t.Errorf("%s holds %q, want %q", path, raw, want)
+		}
+	}
+
+	must("make_folder", m{"path": in("notes")})
+	must("write_file", m{"path": in("notes/a.txt"), "text": "one\ntwo\ntwo\n"})
+	mustNot("it would overwrite", "write_file", m{"path": in("notes/a.txt"), "text": "x"})
+	holds(in("notes/a.txt"), "one\ntwo\ntwo\n")
+	must("edit_file", m{"path": in("notes/a.txt"), "old": "one\ntwo", "new": "1\n2"})
+	holds(in("notes/a.txt"), "1\n2\ntwo\n")
+	must("write_file", m{"path": in("notes/a.txt"), "text": "x x\r\ny\r\n", "replace": true})
+	mustNot("it's there twice", "edit_file", m{"path": in("notes/a.txt"), "old": "x", "new": "z"})
+	mustNot("it isn't there", "edit_file", m{"path": in("notes/a.txt"), "old": "q", "new": "z"})
+	must("edit_file", m{"path": in("notes/a.txt"), "old": "x", "new": "z", "all": true})
+	must("edit_file", m{"path": in("notes/a.txt"), "old": "z\ny\n", "new": "z\nw\n"})
+	holds(in("notes/a.txt"), "z z\r\nw\r\n") // Windows line endings stay as they were
+	must("move", m{"from": in("notes/a.txt"), "to": in("notes/b.txt")})
+	must("move_to_bin", m{"path": in("notes/b.txt")})
+	if _, err := os.Stat(in("notes/b.txt")); err == nil {
+		t.Error("it's still there after going to the bin")
+	}
+	if bin, _ := g.s.Files.Bin(); len(bin) != 1 || bin[0].Name != "b.txt" {
+		t.Errorf("bin: %+v", bin)
+	}
+
+	for _, p := range []string{live, outside, g.s.Cfg.Path()} {
+		mustNot("it's off limits", "write_file", m{"path": p, "text": "x", "replace": true})
+		mustNot("it's off limits", "edit_file", m{"path": p, "old": "e", "new": "x"})
+		mustNot("it's off limits", "move", m{"from": p, "to": in("stolen")})
+		mustNot("it's off limits", "move_to_bin", m{"path": p})
+	}
+	mustNot("a guarded folder is inside", "move", m{"from": work, "to": filepath.Join(g.root, "w2")})
+	holds(live, "live")
+	holds(outside, "secret")
+
+	by := 0
+	for _, e := range g.s.Log.Recent(100) {
+		if e.By == "writer" && !e.Bad {
+			by++
+		}
+	}
+	if by != 8 {
+		t.Errorf("%d changes in the logbook, want 8", by)
+	}
+}

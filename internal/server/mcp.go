@@ -73,6 +73,9 @@ func (s *Server) tools(r *http.Request, who auth.Agent, schemas *mcp.SchemaCache
 		})
 	a := &agent{Agent: who, s: s, from: from(r), gone: r.Context(), files: s.Files.ForAgent(who.Folders, who.All)}
 	a.lookTools(srv)
+	if who.Change {
+		a.changeTools(srv)
+	}
 	return srv
 }
 
