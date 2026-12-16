@@ -68,9 +68,9 @@ func (s *Server) Handler() http.Handler {
 	open.HandleFunc("POST /api/pair", s.pair)
 	open.HandleFunc("GET /s/{key}", s.sharePage)
 	open.HandleFunc("GET /s/{key}/get", s.shareGet)
-	agents := s.mcp()
+	mcp := s.mcp()
 	for _, method := range []string{"GET", "POST", "DELETE"} {
-		open.Handle(method+" /mcp", agents)
+		open.Handle(method+" /mcp", mcp)
 	}
 	// Agents look here for another way to sign in. There is none, and answering
 	// with the web page makes some of them forget the key they have.
@@ -110,6 +110,9 @@ func (s *Server) Handler() http.Handler {
 	in.HandleFunc("GET /api/ssh/keys", s.sshKeys)
 	in.HandleFunc("POST /api/ssh/keys", s.addSSHKey)
 	in.HandleFunc("DELETE /api/ssh/keys/{id}", s.removeSSHKey)
+	in.HandleFunc("GET /api/agents", s.agents)
+	in.HandleFunc("POST /api/agents", s.addAgent)
+	in.HandleFunc("DELETE /api/agents/{id}", s.removeAgent)
 	in.HandleFunc("GET /api/log", s.log)
 
 	root := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

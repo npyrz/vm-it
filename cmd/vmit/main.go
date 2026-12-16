@@ -35,6 +35,7 @@ On the spare machine:
   vmit status       is it running, and where can I open it?
   vmit code         show the code for first-time setup
   vmit passwd       set a new password (signs everyone out)
+  vmit agent        let an AI agent use this machine, within limits
   vmit start | stop | restart
   vmit uninstall    remove it (your settings stay until you delete them)
   vmit serve        run it in this window instead
@@ -53,7 +54,7 @@ func main() {
 		return
 	}
 	cmds := map[string]func([]string) error{
-		"serve": serve, "install": install, "uninstall": uninstall, "status": status, "code": code, "passwd": passwd,
+		"serve": serve, "install": install, "uninstall": uninstall, "status": status, "code": code, "passwd": passwd, "agent": agent,
 		"start": start, "stop": stop, "restart": restart,
 		"desk":    desk,
 		"version": func([]string) error { fmt.Println("vmit", app.Version); return nil },

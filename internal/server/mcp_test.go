@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -389,4 +390,47 @@ func TestClipped(t *testing.T) {
 	if len(s) > keepHead+keepTail+100 || !strings.HasSuffix(s, "end") || !strings.Contains(s, "left out here") {
 		t.Errorf("%d characters, ends %q", len(s), s[len(s)-20:])
 	}
+}
+
+func TestMakingAnAgentKey(t *testing.T) {
+	g := newRig(t).setUp()
+	work := filepath.Dir(g.file("work/a.txt", "a"))
+	ask := func(change m) m {
+		in := m{"label": "helper", "folders": []string{work}, "allFolders": false, "change": false, "run": false, "password": pass}
+		for k, v := range change {
+			in[k] = v
+		}
+		return in
+	}
+	g.want(403, "POST", "/api/agents", ask(m{"password": "not the password"}))
+	g.want(400, "POST", "/api/agents", ask(m{"folders": []string{}}))
+	g.want(400, "POST", "/api/agents", ask(m{"folders": []string{"work"}}))
+	g.want(400, "POST", "/api/agents", ask(m{"folders": []string{filepath.Join(work, "a.txt")}}))
+	g.want(400, "POST", "/api/agents", ask(m{"folders": []string{filepath.Dir(g.s.Cfg.Path())}}))
+	g.want(409, "POST", "/api/agents", ask(m{"label": " "}))
+	if n := len(g.s.Auth.Agents()); n != 0 {
+		t.Fatalf("%d agents after nothing but mistakes", n)
+	}
+
+	var made struct {
+		Key   string
+		Agent auth.Agent
+	}
+	if err := json.Unmarshal([]byte(g.want(200, "POST", "/api/agents", ask(nil))), &made); err != nil {
+		t.Fatal(err)
+	}
+	if a, found := g.s.Auth.CheckAgent(made.Key); !found || a.Change || a.Run || a.All || len(a.Folders) != 1 {
+		t.Errorf("made %+v, found %v", a, found)
+	}
+	list := g.want(200, "GET", "/api/agents", nil)
+	if !strings.Contains(list, "helper") || strings.Contains(list, made.Key) || strings.Contains(list, "hash") {
+		t.Errorf("list: %s", list)
+	}
+	g.want(200, "DELETE", "/api/agents/"+made.Agent.ID, nil)
+	if _, found := g.s.Auth.CheckAgent(made.Key); found {
+		t.Error("the key still works")
+	}
+
+	g.s.Cfg.Update(func(c *config.Config) { c.Terminal = false })
+	g.want(400, "POST", "/api/agents", ask(m{"run": true}))
 }

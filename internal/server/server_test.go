@@ -122,6 +122,7 @@ func TestNothingPrivateWorksWithoutSigningIn(t *testing.T) {
 		"POST /api/files/do", "GET /api/bin", "POST /api/bin/restore", "POST /api/bin/purge", "GET /api/shares", "POST /api/shares",
 		"DELETE /api/shares/x", "GET /api/shells", "DELETE /api/shells/x", "GET /api/shell", "PATCH /api/settings", "POST /api/password",
 		"GET /api/tokens", "DELETE /api/tokens/x", "GET /api/ssh/keys", "POST /api/ssh/keys", "DELETE /api/ssh/keys/x", "GET /api/log",
+		"GET /api/agents", "POST /api/agents", "DELETE /api/agents/x",
 		"GET /api/made-up",
 	}
 	try := func(when string) {

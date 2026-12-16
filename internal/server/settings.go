@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -160,5 +161,67 @@ func (s *Server) removeSSHKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.note(r, "removed an SSH key", "")
+	send(w, ok)
+}
+
+func (s *Server) agents(w http.ResponseWriter, _ *http.Request) { send(w, s.Auth.Agents()) }
+
+// addAgent asks for the password again, for the same reason as addSSHKey.
+func (s *Server) addAgent(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Label, Password string
+		Folders         []string
+		AllFolders      bool
+		Change, Run     bool
+	}
+	if !take(w, r, &in) {
+		return
+	}
+	a, err := s.NewAgent(auth.Agent{Label: in.Label, Folders: in.Folders, All: in.AllFolders, Change: in.Change, Run: in.Run})
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	if !s.guess(w, r, func() error { return s.Auth.CheckPassword(in.Password) }) {
+		return
+	}
+	key, a, err := s.Auth.AddAgent(a)
+	if err != nil {
+		fail(w, http.StatusConflict, err)
+		return
+	}
+	s.note(r, "made a key for an agent", a.Label)
+	send(w, map[string]any{"key": key, "agent": a})
+}
+
+// NewAgent checks what an agent would be allowed, before it gets a key.
+func (s *Server) NewAgent(a auth.Agent) (auth.Agent, error) {
+	if a.Run && !s.Cfg.Get().Terminal {
+		return a, errNoShell
+	}
+	if a.All {
+		a.Folders = nil
+		return a, nil
+	}
+	if len(a.Folders) == 0 {
+		return a, errors.New("pick at least one folder it may open")
+	}
+	for i, f := range a.Folders {
+		p, err := s.Files.Folder(strings.TrimSpace(f))
+		if err != nil {
+			_, msg := explain(err)
+			return a, fmt.Errorf("%s: %w", f, msg)
+		}
+		a.Folders[i] = p
+	}
+	return a, nil
+}
+
+func (s *Server) removeAgent(w http.ResponseWriter, r *http.Request) {
+	if err := s.Auth.RemoveAgent(r.PathValue("id")); err != nil {
+		failed(w, err)
+		return
+	}
+	s.note(r, "took away an agent's key", "")
 	send(w, ok)
 }

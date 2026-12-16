@@ -13,12 +13,14 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/npyrz/vm-it/internal/service"
 )
@@ -142,6 +144,20 @@ func TestInstall(t *testing.T) {
 	}
 	shell(t, c, base)
 
+	// The running vmit notices a key made by another vmit, possibly as root,
+	// and an agent's commands run as the same account as everything else.
+	key := regexp.MustCompile(`vmit-agent-\S+`).FindString(vmit("agent", "add", "tester", "--folder", home, "--run"))
+	if out, err := askAgent(base, key, "read_file", map[string]any{"path": note}); err != nil || !strings.Contains(out, "hello") {
+		t.Fatalf("an agent couldn't read a file: %v %s", err, out)
+	}
+	if out, err := askAgent(base, key, "run_command", map[string]any{"command": "whoami"}); err != nil || !strings.Contains(strings.ToLower(out), strings.ToLower(expect)) {
+		t.Fatalf("an agent's command didn't run as %s: %v %s", expect, err, out)
+	}
+	vmit("agent", "remove", "tester")
+	if out, err := askAgent(base, key, "machine_info", nil); err == nil {
+		t.Fatalf("the key still works: %s", out)
+	}
+
 	// Installing over a running copy keeps the password and sign-ins.
 	vmit("install")
 	answering(true)
@@ -188,6 +204,31 @@ func TestInstall(t *testing.T) {
 			t.Fatal("the firewall rule is still there")
 		}
 	}
+}
+
+type withKey string
+
+func (k withKey) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+string(k))
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func askAgent(base, key, tool string, args map[string]any) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	conn, err := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1"}, nil).Connect(ctx,
+		&mcp.StreamableClientTransport{Endpoint: base + "/mcp", HTTPClient: &http.Client{Transport: withKey(key)}}, nil)
+	if err != nil {
+		return "", err
+	}
+	defer conn.Close()
+	res, err := conn.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
+	if err != nil {
+		return "", err
+	}
+	raw, _ := json.Marshal(res)
+	return string(raw), nil
 }
 
 func shell(t *testing.T, c *http.Client, base string) {
