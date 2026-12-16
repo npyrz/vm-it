@@ -4,12 +4,12 @@ Turn any spare laptop or PC into your own headless box. Install one small progra
 
 [![CI](https://github.com/npyrz/vm-it/actions/workflows/ci.yml/badge.svg)](https://github.com/npyrz/vm-it/actions/workflows/ci.yml)
 
-<p><a href="https://github.com/npyrz/vm-it/releases/download/v0.1.4/vmit-demo.mp4"><picture>
+<p><a href="https://github.com/npyrz/vm-it/releases/download/v0.2.1/vmit-demo.mp4"><picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/desktop.png">
-  <img src="docs/images/demo.webp" alt="A tour: opening an old ThinkPad from the list of machines, looking through its photos, sharing one with a link, running a command in its shell and checking its vitals">
+  <img src="docs/images/demo.webp" alt="A tour: opening an old ThinkPad from the list of machines, looking through its photos, sharing one with a link, running a command in its shell, checking its vitals, making a key for an AI agent and reading in the logbook what another one did">
 </picture></a></p>
 
-<sub>Made with sample machines. <a href="https://github.com/npyrz/vm-it/releases/download/v0.1.4/vmit-demo.mp4">Download the full-quality video</a> (2560×1600, 60 fps, 28 MB).</sub>
+<sub>Made with sample machines. <a href="https://github.com/npyrz/vm-it/releases/download/v0.2.1/vmit-demo.mp4">Download the full-quality video</a> (2560×1600, 60 fps, 44 MB).</sub>
 
 **It isn't a hypervisor.** Despite the name, vm-it doesn't create virtual machines or replace the system on the machine. It makes a real computer you already own feel like a VM you rent: always there, managed from somewhere else. Nothing gets wiped, and whatever the machine already does, it keeps doing.
 
