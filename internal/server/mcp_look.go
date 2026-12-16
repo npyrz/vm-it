@@ -70,7 +70,11 @@ func (a *agent) machineInfo(_ context.Context, _ struct{}) (*mcp.CallToolResult,
 	}
 	p("- Changing files: %s.", yes(a.Change))
 	run := a.Run && c.Terminal
-	p("- Running commands: %s.", yes(run))
+	if run {
+		p("- Running commands: yes, in %s. Nothing checks where a command goes, so it's up to you to keep to those folders.", shellName())
+	} else {
+		p("- Running commands: no.")
+	}
 
 	g := c.Guard
 	if g.Power || len(g.Processes) > 0 || len(g.Paths) > 0 {

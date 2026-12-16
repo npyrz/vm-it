@@ -23,9 +23,12 @@ const (
 	keepTail   = 48 << 10
 )
 
-func (a *agent) runTools(srv *mcp.Server) {
+func shellName() string {
 	shell, _ := term.Shell()
-	shell = strings.TrimSuffix(filepath.Base(shell), ".exe")
+	return strings.TrimSuffix(filepath.Base(shell), ".exe")
+}
+
+func (a *agent) runTools(srv *mcp.Server, shell string) {
 	yes := true
 	addTool(a, srv, &mcp.Tool{Name: "run_command", Title: "Run a command",
 		Description: fmt.Sprintf("Runs a command in %s on this computer and returns what it prints. There's no terminal, so it can't answer questions. "+

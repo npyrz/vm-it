@@ -269,14 +269,14 @@ function Password() {
   const [a, setA] = useState('')
   const [b, setB] = useState('')
   const [error, setError] = useState<string>()
-  if (inApp) return <div className="stack"><Head title="Password">Changing it signs everyone out, this app included. Open the machine in a browser to do it, or run <code>vmit passwd</code> on the machine.</Head></div>
+  if (inApp) return <div className="stack"><Head title="Password">Changing it signs everyone out, this app included, and ends the keys of AI agents. Open the machine in a browser to do it, or run <code>vmit passwd</code> on the machine.</Head></div>
   return (
     <form className="stack" onSubmit={async e => {
       e.preventDefault()
       if (a !== b) return setError("Those passwords don't match.")
       try { await post('api/password', { old, new: a }); setOld(''); setA(''); setB(''); setError(undefined); say('Password changed. Everyone else was signed out.') } catch (err) { setError((err as Error).message) }
     }}>
-      <Head title="Password">Changing it signs out every other browser and app.</Head>
+      <Head title="Password">Changing it signs out every other browser and app, and ends the keys of AI agents.</Head>
       <Field label="Current password" type="password" autoComplete="current-password" value={old} onChange={e => setOld(e.target.value)} />
       <Field label="New password" type="password" autoComplete="new-password" value={a} onChange={e => setA(e.target.value)} hint="At least 10 characters." />
       <Field label="Same again" type="password" autoComplete="new-password" value={b} onChange={e => setB(e.target.value)} />

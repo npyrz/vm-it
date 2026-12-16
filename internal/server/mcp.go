@@ -77,9 +77,32 @@ func (s *Server) tools(r *http.Request, who auth.Agent, schemas *mcp.SchemaCache
 		a.changeTools(srv)
 	}
 	if who.Run && c.Terminal {
-		a.runTools(srv)
+		a.runTools(srv, shellName())
 	}
 	return srv
+}
+
+// AgentTools describes every tool there is, for `vmit mcp`, which offers them
+// on behalf of several machines.
+func AgentTools(ctx context.Context) ([]*mcp.Tool, error) {
+	srv, a := mcp.NewServer(&mcp.Implementation{Name: "vmit"}, nil), &agent{}
+	a.lookTools(srv)
+	a.changeTools(srv)
+	a.runTools(srv, "that computer's own shell")
+	ours, theirs := mcp.NewInMemoryTransports()
+	if _, err := srv.Connect(ctx, theirs, nil); err != nil {
+		return nil, err
+	}
+	c, err := mcp.NewClient(&mcp.Implementation{Name: "vmit"}, nil).Connect(ctx, ours, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer c.Close()
+	l, err := c.ListTools(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	return l.Tools, nil
 }
 
 // look describes a tool that changes nothing, which lets agents use it without

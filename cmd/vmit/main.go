@@ -34,7 +34,7 @@ On the spare machine:
   vmit install      set it up to run in the background, starting at boot
   vmit status       is it running, and where can I open it?
   vmit code         show the code for first-time setup
-  vmit passwd       set a new password (signs everyone out)
+  vmit passwd       set a new password (signs everyone out, agents too)
   vmit agent        let an AI agent use this machine, within limits
   vmit start | stop | restart
   vmit uninstall    remove it (your settings stay until you delete them)
@@ -42,6 +42,7 @@ On the spare machine:
 
 On the computer you use:
   vmit desk         open all your machines in one place
+  vmit mcp          let an AI agent here use several of them
 
   vmit version
 
@@ -56,7 +57,7 @@ func main() {
 	cmds := map[string]func([]string) error{
 		"serve": serve, "install": install, "uninstall": uninstall, "status": status, "code": code, "passwd": passwd, "agent": agent,
 		"start": start, "stop": stop, "restart": restart,
-		"desk":    desk,
+		"desk": desk, "mcp": join,
 		"version": func([]string) error { fmt.Println("vmit", app.Version); return nil },
 	}
 	name := strings.TrimLeft(os.Args[1], "-")
@@ -369,7 +370,7 @@ func passwd(args []string) error {
 	if err := handOver(dir, ""); err != nil {
 		return err
 	}
-	fmt.Println("New password set. Everyone who was signed in has been signed out.")
+	fmt.Println("New password set. Everyone who was signed in has been signed out, and keys for AI agents have ended.")
 	return nil
 }
 
