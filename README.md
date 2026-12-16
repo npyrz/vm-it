@@ -81,7 +81,9 @@ It gives a shell to whoever signs in, so the defaults are strict. It listens onl
 | **Linux** | Ubuntu | Anything with systemd; 64-bit, 32-bit (Pentium 4 or newer), ARM from the first Raspberry Pi |
 | **macOS** | macOS on Apple silicon | macOS 13 or newer, Intel too |
 
-"Tested" means a real install: it sets a password, saves a file, runs a shell, restarts, updates and uninstalls. Not tested by anyone yet: 32-bit and ARM Linux machines, Intel Macs, and the desktop app on Windows on ARM. If you try one, [say how it went](https://github.com/npyrz/vm-it/issues).
+"Tested" means a real install: it sets a password, saves a file, runs a shell, restarts, updates and uninstalls. The desktop app has been used on Windows 11.
+
+Not tried by anyone yet: 32-bit and ARM Linux machines, Intel Macs, Windows on ARM, `vmit desk` on macOS and Linux, waking a real machine over the network, and actually restarting, shutting down or sleeping one (the tests start a Windows restart, then call it off). If you try one, [say how it went](https://github.com/npyrz/vm-it/issues).
 
 ## Commands
 
