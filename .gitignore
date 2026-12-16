@@ -1,0 +1,19 @@
+# build output
+/bin/
+/dist/
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+*.exe
+*.syso
+*.test
+coverage.*
+
+# local state and anything that describes a real machine
+/local/
+*.log
+config.json
+state.json
+hub.json
+.env*
+.DS_Store
