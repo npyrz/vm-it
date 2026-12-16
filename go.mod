@@ -2,6 +2,15 @@ module github.com/npyrz/vm-it
 
 go 1.27.5
 
-require golang.org/x/crypto v0.62.0
+require (
+	github.com/shirou/gopsutil/v4 v4.26.11
+	golang.org/x/crypto v0.62.0
+	golang.org/x/sys v0.51.0
+)
 
-require golang.org/x/sys v0.51.0 // indirect
+require (
+	github.com/ebitengine/purego v0.11.3 // indirect
+	github.com/go-ole/go-ole v1.2.6 // indirect
+	github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0 // indirect
+	github.com/yusufpapurcu/wmi v1.2.4 // indirect
+)
