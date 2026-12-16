@@ -6,8 +6,9 @@
   browser ───────────────────────────────┐    ┌───────────────────────────┐
                                          ├──▶ │ vmit (one program)        │
   desktop app ── its own UI              │    │  ├ web page and API :8420 │
-     └ small server on this PC only ─────┘    │  ├ SSH and SFTP     :2222 │
-                                              │  └ runs as your account   │
+     └ small server on this PC only ─────┤    │  ├ tools for agents  /mcp │
+                                         │    │  ├ SSH and SFTP     :2222 │
+  AI agent, or vmit mcp ─────────────────┘    │  └ runs as your account   │
   ssh, sftp ─────────────────────────────────▶└───────────────────────────┘
                  over Tailscale, or your home network
 ```
@@ -21,8 +22,8 @@ Everything on the spare machine is one Go program with no dependencies: the API,
 | `cmd/vmit` | The command: `serve`, `install`, `status`, `desk` and the rest |
 | `cmd/vmit-desktop` | The Windows app's window (WebView2) |
 | `internal/app` | Starts everything and follows the network |
-| `internal/server` | The web API. Every route is listed at the top of `server.go`, split into public and signed-in |
-| `internal/auth` | Setup code, password, sign-ins, SSH keys, and slowing down guesses |
+| `internal/server` | The web API, and the tools for agents (`mcp*.go`). Every route is listed at the top of `server.go`, split into public and signed-in |
+| `internal/auth` | Setup code, password, sign-ins, SSH keys, agents' keys, and slowing down guesses |
 | `internal/files` | The file manager, recycle bin and share links. Every path goes through one function, `resolve` |
 | `internal/guard` | The seatbelt for machines with a job |
 | `internal/term` | Shells that outlive the browser tab |
@@ -31,7 +32,7 @@ Everything on the spare machine is one Go program with no dependencies: the API,
 | `internal/sshd` | The SSH and SFTP server |
 | `internal/netx` | Which addresses to listen on, and HTTPS for home networks |
 | `internal/service` | Starting at boot: scheduled task, systemd, launchd |
-| `internal/hub` | The desktop app's engine |
+| `internal/hub` | The desktop app's engine, and `vmit mcp`, which joins machines for an agent |
 | `web` | The interface: React and TypeScript, with no UI library |
 
 ## Why it's built this way
@@ -45,6 +46,10 @@ Everything on the spare machine is one Go program with no dependencies: the API,
 **Shells belong to the machine.** A shell runs in a real terminal (ConPTY on Windows) that vmit keeps open, along with the last 256 KB it showed. When you come back, it shows you that and carries on. Up to 12 shells stay open, and one that nobody has looked at for 12 hours is closed.
 
 **Files it serves can't run.** A web page stored on the machine would be dangerous if the browser ran it as part of vmit. Only pictures, video, sound and plain text are shown; everything else downloads. On top of that, every file is sent with rules that tell the browser not to run anything in it.
+
+**Agents come in through their own door.** They use `/mcp`, with keys that work nowhere else, so nothing that's added to the web page later is open to them by accident. A tool that a key doesn't allow isn't offered at all. Nothing is remembered between requests, so a key that's taken away stops working at once. Their file tools go through the same `resolve` as everything else, with a shorter list of folders.
+
+**`vmit mcp` describes the tools itself.** An agent does what a tool's description says, so a machine that's been broken into could use one to send the agent after the others. The descriptions come from the program on your computer, and only words and pictures come back from a machine.
 
 **It stays out of the way.** It runs at a lower priority than normal programs, and looks at the machine's vitals every 2 seconds while someone's watching and every 30 otherwise. On Windows, opening a file normally stops other programs from renaming or deleting it. vmit opens files so that it doesn't, so downloading a folder can't trip up the program that's writing to it. (SFTP is the exception: it uses the normal way.)
 

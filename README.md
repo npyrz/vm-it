@@ -48,6 +48,7 @@ The [install guide](docs/install.md) covers laptops with the lid closed, really 
 - **Vitals and running programs.** Processor, memory, network, disks, battery, temperature.
 - **Power.** Restart, shut down, sleep, keep awake, and wake it over the network.
 - **Guards.** If the machine already has a job, mark its programs and folders as off limits, and block restarts, so you can't break it by accident.
+- **AI agents.** Let Claude Code, Codex or T3 Code look after the machine over [MCP](docs/ai-agents.md). Each gets its own key, with only the folders and abilities you tick.
 - **A logbook** of every sign-in, change and refused attempt.
 
 Every machine gets its own colour and landscape, made from its name. The sky follows its clock, and more windows light up in the village when it's busy.
@@ -92,7 +93,7 @@ It gives a shell to whoever signs in, so the defaults are strict. It listens onl
 
 "Tested" means a real install: it sets a password, saves a file, runs a shell, restarts, updates and uninstalls. The desktop app has been used on Windows 11.
 
-Not tried by anyone yet: 32-bit and ARM Linux machines, Intel Macs, Windows on ARM, `vmit desk` on macOS and Linux, waking a real machine over the network, and actually restarting, shutting down or sleeping one (the tests start a Windows restart, then call it off). If you try one, [say how it went](https://github.com/npyrz/vm-it/issues).
+Not tried by anyone yet: 32-bit and ARM Linux machines, Intel Macs, Windows on ARM, `vmit desk` on macOS and Linux, agents other than Claude Code and Codex, waking a real machine over the network, and actually restarting, shutting down or sleeping one (the tests start a Windows restart, then call it off). If you try one, [say how it went](https://github.com/npyrz/vm-it/issues).
 
 ## Commands
 
@@ -100,17 +101,20 @@ Not tried by anyone yet: 32-bit and ARM Linux machines, Intel Macs, Windows on A
 vmit install      set it up, or update it (--lan also lets your home network in)
 vmit status       is it running, and where can I open it?
 vmit code         show the code for first-time setup
-vmit passwd       set a new password; signs everyone out
+vmit passwd       set a new password; signs everyone out, agents too
+vmit agent        let an AI agent use this machine, within limits
 vmit stop | start | restart
 vmit uninstall    remove it
 vmit serve        run it in this window instead of in the background
 vmit desk         open all your machines in one place
+vmit mcp          let an AI agent here use several of them
 ```
 
 ## Documentation
 
 - [Install guide](docs/install.md): step by step, closed lids, very old machines, problems and fixes
 - [Settings](docs/settings.md): everything in `config.json`, and guards
+- [AI agents](docs/ai-agents.md): giving Claude Code, Codex or T3 Code a key, and what it can do with it
 - [How it works](docs/how-it-works.md): the parts, and why they're built this way
 - [Security](SECURITY.md) and [contributing](CONTRIBUTING.md)
 

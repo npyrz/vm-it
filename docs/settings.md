@@ -10,7 +10,7 @@ Most settings are in the **Control panel** on the machine's desktop. They're all
 
 After editing the file by hand, run `vmit restart`. If it has a mistake, vmit won't start and the log says why.
 
-There are no secrets in it. The password (hashed), sign-ins and SSH keys are in `state.json` next to it, which you should keep to yourself.
+There are no secrets in it. The password (hashed), sign-ins, SSH keys and agents' keys (hashed) are in `state.json` next to it, which you should keep to yourself.
 
 ```json
 {
@@ -30,10 +30,10 @@ There are no secrets in it. The password (hashed), sign-ins and SSH keys are in 
 | `name` | the computer's name | Shown everywhere, and decides the machine's colour and landscape |
 | `port` | `8420` | Where the web page and API live. Run `vmit install` after changing it, so a firewall rule follows |
 | `listen` | `["local", "tailscale"]` | Who can reach it. See below |
-| `terminal` | `true` | `false` turns off shells and the built-in SSH. **Only changeable in this file** |
+| `terminal` | `true` | `false` turns off shells, the built-in SSH, and commands from [agents](ai-agents.md). **Only changeable in this file** |
 | `ssh.enabled` | `true` | The built-in SSH and SFTP server. It opens its port only once you've added a key |
 | `ssh.port` | `2222` | |
-| `files.roots` | `[]` | Limits Files to these folders. Empty means everything the account can reach. **Only changeable in this file** |
+| `files.roots` | `[]` | Limits Files, and agents, to these folders. Empty means everything the account can reach. **Only changeable in this file** |
 | `files.shared` | empty | A shortcut called *Shared* in Files |
 | `guard.power` | `false` | `true` blocks restart, shut down and sleep |
 | `guard.processes` | `[]` | Programs that can't be ended, by name |
@@ -67,9 +67,10 @@ Plenty of spare machines already do something: record, stream, back up. Guards k
 
 - Restart, shut down and sleep are refused.
 - Those programs show a padlock and can't be ended.
+- [Agents](ai-agents.md) are told about all of this, and can't change files there either.
 - That folder and everything in it can be opened and downloaded, but not changed, moved or deleted. That includes going in through a shortcut or link.
 
-A guard is a seatbelt, not a lock. It stops accidents in the app. Someone in a shell can still do anything the account can. If that matters, set `terminal` to `false`, and `files.roots` to only the folders people need.
+A guard is a seatbelt, not a lock. It stops accidents in the app. Someone in a shell, or an agent that may run commands, can still do anything the account can. If that matters, set `terminal` to `false`, and `files.roots` to only the folders people need.
 
 ## Folders and addresses
 

@@ -23,7 +23,7 @@ const agentUsage = `Lets an AI agent, such as Claude Code or Codex, use this mac
       --run                   it may also run commands, which nothing limits
   vmit agent remove NAME      take its key away
 
-Guide: https://github.com/npyrz/vm-it/blob/main/docs/agents.md
+Guide: https://github.com/npyrz/vm-it/blob/main/docs/ai-agents.md
 `
 
 // agent manages keys for agents. Whoever can run this can change vmit's files
@@ -142,7 +142,7 @@ func introduce(key string, a auth.Agent, c config.Config) error {
 		return nil
 	}
 	fmt.Printf("Address: %s\n\nFor Claude Code, run this on your computer:\n\n  claude mcp add --transport http %s %s --header \"Authorization: Bearer %s\"\n\n"+
-		"For others: https://github.com/npyrz/vm-it/blob/main/docs/agents.md\n", url, slug(c.DisplayName()), url, key)
+		"For others: https://github.com/npyrz/vm-it/blob/main/docs/ai-agents.md\n", url, slug(c.DisplayName()), url, key)
 	return nil
 }
 

@@ -40,7 +40,7 @@ func (s *Server) mcp() http.Handler {
 		key, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		a, found := s.Auth.CheckAgent(key)
 		if !found {
-			fail(w, http.StatusUnauthorized, errors.New("this address is for AI agents, and needs a key from Control panel, Agents"))
+			fail(w, http.StatusUnauthorized, errors.New("this address is for AI agents, and needs a key from Control panel, AI agents"))
 			return
 		}
 		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), agentKey{}, a)))

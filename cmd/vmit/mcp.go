@@ -31,7 +31,7 @@ const mcpUsage = `Gives an AI agent on this computer all your machines through o
 
 To make a key, on the machine: Control panel, AI agents, or vmit agent add.
 
-Guide: https://github.com/npyrz/vm-it/blob/main/docs/agents.md
+Guide: https://github.com/npyrz/vm-it/blob/main/docs/ai-agents.md
 `
 
 func join(args []string) error {
@@ -132,7 +132,7 @@ func addMachine(ctx context.Context, j *hub.Join, address, name, trust string) e
 		if err != nil {
 			me = "vmit"
 		}
-		fmt.Printf("\nTo give Claude Code the list, run this once:\n\n  claude mcp add --scope user vmit -- \"%s\" mcp\n\nFor others: https://github.com/npyrz/vm-it/blob/main/docs/agents.md\n", me)
+		fmt.Printf("\nTo give Claude Code the list, run this once:\n\n  claude mcp add --scope user vmit -- \"%s\" mcp\n\nFor others: https://github.com/npyrz/vm-it/blob/main/docs/ai-agents.md\n", me)
 	}
 	return nil
 }
