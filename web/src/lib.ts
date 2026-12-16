@@ -102,10 +102,12 @@ export const accentOf = (name: string) => accents[seed(name) % accents.length]!
 
 export async function copyText(text: string) {
   try {
-    await navigator.clipboard.writeText(text)
+    // Some browsers never answer, for example while they wait for permission.
+    const late = new Promise((_, no) => setTimeout(no, 1000))
+    await Promise.race([navigator.clipboard.writeText(text), late])
     return true
   } catch {
-    // Browsers hide the clipboard on plain http, which is how Tailscale
+    // They also hide the clipboard on plain http, which is how Tailscale
     // addresses are usually opened.
     const t = document.createElement('textarea')
     t.value = text
