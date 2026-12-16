@@ -66,6 +66,13 @@ jobs:
           CGO_ENABLED=0 go build -o "bin/vmit$ext" ./cmd/vmit
           go test -c -o "bin/install.test$ext" ./cmd/vmit
           $sudo env VMIT_INSTALL_TEST="$PWD/bin/vmit$ext" "./bin/install.test$ext" -test.run TestInstall -test.v
+      - name: Install it where Windows won't let it run
+        if: runner.os == 'Windows'
+        shell: powershell # the policy commands don't work in the newer pwsh
+        run: |
+          $env:CGO_ENABLED = 0
+          go build -ldflags "-X github.com/npyrz/vm-it/internal/app.Version=newer" -o bin/newer.exe ./cmd/vmit
+          ./scripts/blocked-test.ps1 -Exe bin/vmit.exe -Newer bin/newer.exe
       - name: What the service said
         if: failure()
         run: |

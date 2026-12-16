@@ -230,8 +230,12 @@ func install(args []string) error {
 		}
 	}
 	if err := waitUp(c.Port); err != nil {
+		if who := service.Blocked(); who != "" {
+			return giveUp(who, c.Port, dir)
+		}
 		return fmt.Errorf("vmit is installed but isn't answering yet; look in %s", dir)
 	}
+	_ = os.Remove(service.PreviousPath())
 	fmt.Println("vmit is installed and running. It will start by itself when this machine boots.")
 	if err := welcome(os.Stdout, dir); err != nil {
 		return err
@@ -242,6 +246,21 @@ func install(args []string) error {
 		fmt.Println()
 	}
 	return nil
+}
+
+const blockedHelp = "https://github.com/npyrz/vm-it/blob/main/docs/install.md#windows-wont-let-it-run"
+
+// giveUp undoes an install that Windows won't let run, so the machine isn't
+// left trying again every minute. An update goes back to the version before.
+func giveUp(who string, port int, dir string) error {
+	if service.Restore() == nil && waitUp(port) == nil {
+		return fmt.Errorf("%s won't let this version of vmit run, so the one you had is back and running.\nWhat you can do: %s", who, blockedHelp)
+	}
+	if err := service.Uninstall(); err != nil {
+		return fmt.Errorf("%s won't let vmit run, and taking it off again failed: %w\nWhat you can do: %s", who, err, blockedHelp)
+	}
+	_ = os.Remove(service.BinaryPath())
+	return fmt.Errorf("%s won't let vmit run, so it has been taken off again. Only its settings are left, in %s\nWhat you can do: %s", who, dir, blockedHelp)
 }
 
 func waitUp(port int) error {
@@ -294,6 +313,10 @@ func status(args []string) error {
 		res.Body.Close()
 		fmt.Println("vmit is running.")
 	case service.Installed():
+		if who := service.Blocked(); who != "" {
+			fmt.Printf("vmit is installed, but %s won't let it run. What you can do: %s\n", who, blockedHelp)
+			break
+		}
 		fmt.Println("vmit is installed but isn't answering. Try: vmit restart")
 	default:
 		fmt.Println("vmit isn't running. Start it with: vmit install")

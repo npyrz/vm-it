@@ -27,6 +27,18 @@ type Options struct {
 
 var ErrNeedAdmin = errors.New(needAdmin)
 
+// PreviousPath is where an update keeps the version it replaced until the new
+// one has been seen running. Only Windows needs it: see Blocked.
+func PreviousPath() string { return BinaryPath() + ".old" }
+
+// Restore goes back to the version an update replaced, and starts it.
+func Restore() error {
+	if err := os.Rename(PreviousPath(), BinaryPath()); err != nil {
+		return err
+	}
+	return Start()
+}
+
 // copyBinary puts this program at to, replacing an older version.
 func copyBinary(to string) error {
 	self, err := os.Executable()
@@ -44,7 +56,11 @@ func copyBinary(to string) error {
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
-	in, err := os.Open(self)
+	return copyFile(self, to)
+}
+
+func copyFile(from, to string) error {
+	in, err := os.Open(from)
 	if err != nil {
 		return err
 	}

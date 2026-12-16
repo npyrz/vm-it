@@ -167,12 +167,8 @@ func Installed() bool {
 	return err == nil
 }
 
-func Running() bool {
-	if runtime.GOOS == "darwin" {
-		return exec.Command("launchctl", "print", "system/"+label).Run() == nil
-	}
-	return exec.Command("systemctl", "is-active", "--quiet", Name).Run() == nil
-}
+// Blocked is for Windows, which can refuse to run a program it doesn't know.
+func Blocked() string { return "" }
 
 func Start() error {
 	if runtime.GOOS == "darwin" {

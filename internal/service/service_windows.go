@@ -1,6 +1,8 @@
 package service
 
 import (
+	"bytes"
+	"encoding/csv"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -8,10 +10,12 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"unicode/utf16"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const needAdmin = "this needs an administrator: right-click Terminal, choose \"Run as administrator\", and try again"
@@ -84,10 +88,16 @@ func Install(o Options) error {
 	if err != nil {
 		return err
 	}
+	exe := BinaryPath()
+	_ = os.Remove(PreviousPath())
 	if Installed() {
 		_ = Stop()
+		if _, err := os.Stat(exe); err == nil {
+			if err := copyFile(exe, PreviousPath()); err != nil {
+				return err
+			}
+		}
 	}
-	exe := BinaryPath()
 	if err := copyBinary(exe); err != nil {
 		return err
 	}
@@ -148,11 +158,54 @@ func Uninstall() error {
 
 func Installed() bool { return exec.Command("schtasks", "/Query", "/TN", Name).Run() == nil }
 
-func Running() bool {
-	// The CSV status word is translated on non-English Windows, so look for
-	// the installed program instead.
-	out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq vmit.exe", "/FI", fmt.Sprintf("PID ne %d", os.Getpid()), "/NH").Output()
-	return err == nil && strings.Contains(strings.ToLower(string(out)), "vmit.exe")
+// Blocked says what stopped the task from starting vmit, or "" if nothing did.
+//
+// Windows can let someone run vmit by hand and still refuse to start the same
+// program in the background. The task then fails without a word, and the only
+// trace outside the event log is the code it ended with.
+func Blocked() string {
+	out, err := exec.Command("schtasks", "/Query", "/TN", Name, "/V", "/FO", "CSV", "/NH").Output()
+	if err != nil {
+		return ""
+	}
+	switch lastResult(out) {
+	case windows.ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION:
+		if smartAppControl() {
+			return "Smart App Control"
+		}
+		return "a Windows policy on this machine"
+	case windows.ERROR_ACCESS_DISABLED_BY_POLICY:
+		return "a Windows policy on this machine"
+	case windows.ERROR_VIRUS_INFECTED:
+		return "the antivirus on this machine"
+	}
+	return ""
+}
+
+// lastResult reads how a task last ended from schtasks' details. The headings
+// are translated, so go by position: the seventh column is the result.
+func lastResult(details []byte) windows.Errno {
+	r := csv.NewReader(bytes.NewReader(details))
+	r.LazyQuotes = true // schtasks doesn't escape the quotes in our command line
+	row, err := r.Read()
+	if err != nil || len(row) < 7 {
+		return 0
+	}
+	n, err := strconv.ParseInt(strings.TrimSpace(row[6]), 0, 64)
+	if err != nil || uint32(n)>>16 != 0x8007 { // only errors that came from Windows itself
+		return 0
+	}
+	return windows.Errno(uint32(n) & 0xffff)
+}
+
+func smartAppControl() bool {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `SYSTEM\CurrentControlSet\Control\CI\Policy`, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	v, _, err := k.GetIntegerValue("VerifiedAndReputablePolicyState")
+	return err == nil && v == 1 // 0 is off, 2 is only watching
 }
 
 func Start() error { return run("schtasks", "/Run", "/TN", Name) }
