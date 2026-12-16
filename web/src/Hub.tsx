@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { ApiError, request, type Reading } from './api'
+import { ApiError, request, sentence, type Reading } from './api'
 import { Wallpaper } from './App'
 import { Icon } from './icons'
 import { accentOf, usePoll } from './lib'
 import { Button, Field, Meter, Problem, useDesk } from './ui'
 
 interface Row { id: string; name: string; url: string; macs: string[] }
-type Status = { state: 'on' | 'off' | 'signed-out'; reading?: Reading }
+type Status = { state: 'on' | 'off' | 'signed-out'; name: string; why?: string; reading?: Reading }
 
 const hub = <T,>(method: string, path: string, body?: unknown) => request<T>(method, 'hub/api/' + path, body, '/')
 
@@ -35,6 +35,7 @@ function MachineCard({ row, reload }: { row: Row; reload: () => void }) {
   const st = usePoll(() => hub<Status>('GET', `machines/${row.id}/status`), 5000, [row.id])
   const state = st.data?.state
   const now = st.data?.reading
+  const name = st.data?.name ?? row.name // it may have been renamed since
   const wake = async () => {
     try {
       const r = await hub<{ via: string[] }>('POST', `machines/${row.id}/wake`, {})
@@ -42,27 +43,27 @@ function MachineCard({ row, reload }: { row: Row; reload: () => void }) {
     } catch (e) { say((e as Error).message, true) }
   }
   const remove = async () => {
-    const sure = await ask({ title: `Remove ${row.name}?`, body: "It disappears from this list and the app is signed out of it. Nothing on the machine itself changes.", ok: 'Remove' })
+    const sure = await ask({ title: `Remove ${name}?`, body: "It disappears from this list and the app is signed out of it. Nothing on the machine itself changes.", ok: 'Remove' })
     if (sure === null) return
     try { await hub('DELETE', 'machines/' + row.id); reload() } catch (e) { say((e as Error).message, true) }
   }
   const go = () => { location.href = `/m/${row.id}/` }
   return (
-    <div className={`machine${state === 'off' ? ' off' : ''}`} style={{ '--accent': accentOf(row.name) } as React.CSSProperties}>
-      <h2 className="tab" style={{ background: 'var(--accent)', color: '#1d1a29', display: 'inline-flex', paddingRight: 14 }}>{row.name}</h2>
-      <button type="button" className="open" onClick={go} aria-label={`Open ${row.name}`}>
+    <div className={`machine${state === 'off' ? ' off' : ''}`} style={{ '--accent': accentOf(name) } as React.CSSProperties}>
+      <h2 className="tab" style={{ background: 'var(--accent)', color: '#1d1a29', display: 'inline-flex', paddingRight: 14 }}>{name}</h2>
+      <button type="button" className="open" onClick={go} aria-label={`Open ${name}`}>
         <Icon name="laptop" size={80} />
         <div className="stats">
           {state === 'on' && now ? (
             <>
               <div>CPU<Meter value={now.now.cpu / 100} label="Processor" /></div>
               <div>RAM<Meter value={now.now.mem / 100} label="Memory" /></div>
-              <span className="soft">{now.machine.system}</span>
+              <span className="soft system">{now.machine.system}</span>
             </>
-          ) : <span className="soft">{!state ? 'Checking…' : state === 'signed-out' ? 'Signed out. Remove it and add it again.' : 'Not answering'}</span>}
+          ) : <span className="soft">{!state ? 'Checking…' : state === 'signed-out' ? 'Signed out. Remove it and add it again.' : st.data?.why ? sentence(st.data.why) : 'Not answering'}</span>}
         </div>
       </button>
-      <Button className="small square more" aria-label={`More for ${row.name}`} onClick={e => {
+      <Button className="small square more" aria-label={`More for ${name}`} onClick={e => {
         const r = e.currentTarget.getBoundingClientRect()
         menu(r.left, r.bottom, [
           { label: 'Open', icon: 'laptop', do: go },

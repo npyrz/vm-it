@@ -243,6 +243,7 @@ func (s *Server) hello(w http.ResponseWriter, r *http.Request) {
 	}
 	if in {
 		out["version"] = s.Version
+		out["macs"] = macs() // keeps the desktop app's copy fresh, for waking it later
 	}
 	send(w, out)
 }

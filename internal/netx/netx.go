@@ -76,6 +76,18 @@ func isTailscale(i Interface) bool {
 	return slices.ContainsFunc(i.Addrs, tailscaleV6.Contains)
 }
 
+// Private says whether a connection between these two addresses stays on this
+// machine or inside Tailscale, where nobody in between can read it. It goes by
+// the interface in use, since 100.64.0.0/10 can also lead to a provider's network.
+func Private(local, remote netip.Addr) bool {
+	local, remote = local.Unmap(), remote.Unmap()
+	if remote.IsLoopback() {
+		return true
+	}
+	return (sharedV4.Contains(remote) || tailscaleV6.Contains(remote)) &&
+		slices.ContainsFunc(Interfaces(), func(i Interface) bool { return isTailscale(i) && slices.Contains(i.Addrs, local) })
+}
+
 // Pick turns the configured list into addresses to listen on right now.
 func Pick(listen []string, ifs []Interface) []Addr {
 	var out []Addr

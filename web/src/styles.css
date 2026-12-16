@@ -327,6 +327,7 @@ hr { margin: 3px 2px; border: 0; border-top: 1px solid var(--case-down); border-
 .machine.off .icon { filter: grayscale(1); opacity: .6 }
 .machine .stats { width: 100%; display: grid; gap: 6px; font-size: 13px; text-align: left }
 .machine .stats > div { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: center }
+.machine .system { margin-right: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .machine .more { position: absolute; right: 8px; bottom: 8px }
 
 @media (max-width: 720px) {

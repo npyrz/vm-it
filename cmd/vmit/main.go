@@ -55,6 +55,7 @@ func main() {
 	cmds := map[string]func([]string) error{
 		"serve": serve, "install": install, "uninstall": uninstall, "status": status, "code": code, "passwd": passwd,
 		"start": start, "stop": stop, "restart": restart,
+		"desk":    desk,
 		"version": func([]string) error { fmt.Println("vmit", app.Version); return nil },
 	}
 	name := strings.TrimLeft(os.Args[1], "-")
