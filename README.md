@@ -4,7 +4,12 @@ Turn any spare laptop or PC into your own headless box. Install one small progra
 
 [![CI](https://github.com/npyrz/vm-it/actions/workflows/ci.yml/badge.svg)](https://github.com/npyrz/vm-it/actions/workflows/ci.yml)
 
-![An old ThinkPad's desktop in a browser: a file window, a shell and live vitals over a pixel-art sunset](docs/images/desktop.png)
+<a href="https://github.com/npyrz/vm-it/releases/download/v0.1.4/vmit-demo.mp4"><picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/desktop.png">
+  <img src="docs/images/demo.webp" alt="A tour: opening an old ThinkPad from the list of machines, looking through its photos, sharing one with a link, running a command in its shell and checking its vitals">
+</picture></a>
+
+<sub>Made with sample machines. <a href="https://github.com/npyrz/vm-it/releases/download/v0.1.4/vmit-demo.mp4">Download the full-quality video</a> (2560×1600, 60 fps, 28 MB).</sub>
 
 **It isn't a hypervisor.** Despite the name, vm-it doesn't create virtual machines or replace the system on the machine. It makes a real computer you already own feel like a VM you rent: always there, managed from somewhere else. Nothing gets wiped, and whatever the machine already does, it keeps doing.
 
@@ -46,6 +51,8 @@ The [install guide](docs/install.md) covers laptops with the lid closed, really 
 - **A logbook** of every sign-in, change and refused attempt.
 
 Every machine gets its own colour and landscape, made from its name. The sky follows its clock, and more windows light up in the village when it's busy.
+
+![An old ThinkPad's desktop in a browser: a file window, a shell and live vitals over a pixel-art sunset](docs/images/desktop.png)
 
 <table><tr>
 <td><img src="docs/images/phone-desktop.png" alt="The desktop on a phone" width="250"></td>
