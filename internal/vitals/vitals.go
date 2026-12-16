@@ -256,22 +256,33 @@ type rawProc struct {
 	cpu     time.Duration
 }
 
-// Processes lists what's running. CPU use is measured between calls, so the
-// first call reports zero for everything.
+// Processes lists what's running. CPU use is measured since the last call, or
+// over a short moment when there wasn't one recently.
 func (s *Sampler) Processes() ([]Process, error) {
+	s.procMu.Lock()
+	defer s.procMu.Unlock()
+	if time.Since(s.procPrevAt) > time.Minute {
+		raw, err := listProcesses()
+		if err != nil {
+			return nil, err
+		}
+		s.procPrev, s.procPrevAt = make(map[int32]procTime, len(raw)), time.Now()
+		for _, r := range raw {
+			s.procPrev[r.pid] = procTime{r.started, r.cpu}
+		}
+		time.Sleep(400 * time.Millisecond)
+	}
 	raw, err := listProcesses()
 	if err != nil {
 		return nil, err
 	}
-	s.procMu.Lock()
-	defer s.procMu.Unlock()
 	now := time.Now()
 	span := now.Sub(s.procPrevAt)
 	next := make(map[int32]procTime, len(raw))
 	out := make([]Process, 0, len(raw))
 	for _, r := range raw {
 		p := Process{PID: r.pid, Name: r.name, Memory: r.memory, Started: r.started}
-		if old, ok := s.procPrev[r.pid]; ok && old.started == r.started && span > 0 && span < time.Minute {
+		if old, ok := s.procPrev[r.pid]; ok && old.started == r.started && span > 0 {
 			p.CPU = max(float64(r.cpu-old.cpu)/float64(span)/float64(runtime.NumCPU())*100, 0)
 		}
 		next[r.pid] = procTime{r.started, r.cpu}

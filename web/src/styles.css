@@ -11,6 +11,7 @@
   --case-press: #bcb7cb;
   --line: #1d1a29;      /* outlines */
   --px-line: #1d1a29;   /* outlines inside pixel icons */
+  --edge: #1d1a29;      /* outlines of things you fill in */
   --ink: #1d1a29;
   --soft: #514b66;
   --paper: #f7f6fb;     /* where content sits */
@@ -37,6 +38,7 @@
   --case-down: #1f1c2a;
   --case-press: #2f2b3c;
   --line: #0f0d17;
+  --edge: #857ea3;
   --ink: #eeecf6;
   --soft: #b5afc9;
   --paper: #1e1b29;
@@ -95,12 +97,12 @@ a { color: var(--link) }
 .btn.small { min-height: 26px; padding: 2px 8px; font-size: 13px }
 
 input:not([type="checkbox"], [type="file"]), textarea, select {
-  width: 100%; min-height: 32px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 0;
+  width: 100%; min-height: 32px; padding: 4px 8px; border: 1px solid var(--edge); border-radius: 0;
   background: var(--paper); box-shadow: inset 1px 1px 0 var(--case-down);
 }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--pick); outline-offset: 0 }
 input[type="checkbox"] {
-  appearance: none; flex: none; width: 18px; height: 18px; margin: 1px 0 0; border: 1px solid var(--line); background: var(--paper); box-shadow: inset 1px 1px 0 var(--case-down); display: grid; place-items: center;
+  appearance: none; flex: none; width: 18px; height: 18px; margin: 1px 0 0; border: 1px solid var(--edge); background: var(--paper); box-shadow: inset 1px 1px 0 var(--case-down); display: grid; place-items: center;
 }
 input[type="checkbox"]:checked::before { content: ""; width: 5px; height: 10px; border: solid var(--ink); border-width: 0 2px 2px 0; rotate: 40deg; translate: 0 -1px }
 input[type="checkbox"]:disabled { opacity: .5 }
@@ -184,7 +186,10 @@ tbody tr:nth-child(even) { background: var(--stripe) }
 tbody tr[aria-selected="true"] { background: var(--pick); color: var(--pick-ink) }
 tbody tr[aria-selected="true"] .soft { color: inherit }
 .right { text-align: right }
+.col-more { width: 44px; padding: 0 }
+.col-more button { width: 44px; height: 40px; border: 0; background: none; font-size: 18px; color: inherit }
 .nowrap { white-space: nowrap }
+td:has(> .name) { width: 100%; max-width: 0 }
 td .name { display: flex; align-items: center; gap: 8px }
 td .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 
@@ -242,6 +247,7 @@ hr { margin: 3px 2px; border: 0; border-top: 1px solid var(--case-down); border-
 .post { position: fixed; inset: 0; z-index: 99990; background: #121019; color: #d9d4ea; font: 22px/1.5 var(--pixel); padding: clamp(20px, 5vw, 56px); cursor: default; white-space: pre-wrap }
 .post b { color: var(--accent); font-weight: 400 }
 .post p { animation: appear .01s both }
+.fact { display: grid; grid-template-columns: 12ch 1fr }
 @keyframes appear { from { visibility: hidden } }
 
 /* ---- files ---- */
@@ -332,7 +338,7 @@ hr { margin: 3px 2px; border: 0; border-top: 1px solid var(--case-down); border-
   .places, .settings > nav { width: auto; flex-direction: row; overflow-x: auto; scrollbar-width: none; flex: none }
   .places button { grid-template-columns: 16px auto; white-space: nowrap; min-height: 40px }
   .places .meter, .places .hint { display: none }
-  .settings > nav button { white-space: nowrap; min-height: 40px }
+  .settings > nav button { flex: none; white-space: nowrap; min-height: 40px }
   .files, .settings { flex-direction: column }
   .col-date, .hide-small { display: none }
   .col-size { width: 80px }
@@ -349,4 +355,8 @@ hr { margin: 3px 2px; border: 0; border-top: 1px solid var(--case-down); border-
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important }
+}
+
+@media (pointer: coarse) {
+  .menu kbd { display: none }
 }

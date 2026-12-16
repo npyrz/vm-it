@@ -33,11 +33,10 @@ func TestProcessesIncludeThisOne(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s := Start(ctx)
-	if _, err := s.Processes(); err != nil {
-		t.Fatal(err)
-	}
-	for end := time.Now().Add(300 * time.Millisecond); time.Now().Before(end); {
-	}
+	go func() { // keep busy, so even the very first list has CPU use to show
+		for ctx.Err() == nil {
+		}
+	}()
 	ps, err := s.Processes()
 	if err != nil {
 		t.Fatal(err)

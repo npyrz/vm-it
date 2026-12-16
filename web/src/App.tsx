@@ -161,17 +161,18 @@ function PowerOn({ children }: { children: ReactNode }) {
   useEffect(() => { if (!on) try { sessionStorage.setItem(key, '1') } catch { /* private window */ } }, [on, key])
   if (!on) return children
   const m = me?.machine
+  const fact = (name: string, value: ReactNode) => <span className="fact"><span>{name}</span><span>{value}</span></span>
   const lines: ReactNode[] = m ? [
     <><b>vmit</b> {me.version}</>,
     ' ',
-    <>Machine     <b>{me.name}</b></>,
-    <>Processor   {m.cpu || m.arch}</>,
-    <>Memory      {memory(m.memory)} OK</>,
-    <>System      {m.system}</>,
-    <>Account     {me.account}</>,
-    <>Up for      {span(Date.now() - new Date(m.booted).getTime())}</>,
+    fact('Machine', <b>{me.name}</b>),
+    fact('Processor', m.cpu || m.arch),
+    fact('Memory', `${memory(m.memory)} OK`),
+    fact('System', m.system),
+    fact('Account', me.account),
+    fact('Up for', span(Date.now() - new Date(m.booted).getTime())),
     ' ',
-    <>Guards      {me.config.guard.power || me.config.guard.processes?.length || me.config.guard.paths?.length ? 'on' : 'none set'}</>,
+    fact('Guards', me.config.guard.power || me.config.guard.processes?.length || me.config.guard.paths?.length ? 'on' : 'none set'),
     <>Starting desktop…</>,
   ] : []
   return (

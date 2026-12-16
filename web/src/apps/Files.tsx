@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { ApiError, contentURL, download, get, post, upload, zipURL, type Entry, type Listing, type Place } from '../api'
 import { useOpenFile } from '../Desktop'
 import { Icon, type IconName } from '../icons'
-import { baseName, crumbs, freeName, join, kindOf, memory, plural, size, useSmall, when } from '../lib'
+import { baseName, crumbs, freeName, join, kindOf, memory, plural, size, useMedia, useSmall, when } from '../lib'
 import { Button, Empty, Meter, Problem, useDesk, type MenuItem } from '../ui'
 import { useWM, type Win } from '../wm'
 import { useShareDialog } from './Shares'
@@ -22,6 +22,7 @@ export function Files({ win }: { win: Win }) {
   const openFile = useOpenFile()
   const shareDialog = useShareDialog()
   const small = useSmall()
+  const touch = useMedia('(pointer: coarse)')
   const [places, setPlaces] = useState<Place[]>([])
   const [path, setPath] = useState<string | undefined>(win.args.path as string | undefined)
   const [back, setBack] = useState<string[]>([])
@@ -37,8 +38,10 @@ export function Files({ win }: { win: Win }) {
   const anchor = useRef<string>(undefined)
   const body = useRef<HTMLDivElement>(null)
   const chooser = useRef<HTMLInputElement>(null)
+  const trail = useRef<HTMLDivElement>(null)
   const typed = useRef({ text: '', at: 0 })
 
+  useEffect(() => { trail.current?.scrollTo(trail.current.scrollWidth, 0) }, [path, typing])
   useEffect(() => {
     get<Place[]>('api/places').then(p => {
       setPlaces(p)
@@ -243,6 +246,14 @@ export function Files({ win }: { win: Win }) {
     menu(ev.clientX, ev.clientY, itemsFor(es))
   }
 
+  // iPhones have no long press for this, so touch screens get a button.
+  const more = (ev: MouseEvent, e: Entry) => {
+    ev.stopPropagation()
+    const r = ev.currentTarget.getBoundingClientRect()
+    if (!picked.has(e.path)) { setPicked(new Set([e.path])); anchor.current = e.path }
+    menu(r.left, r.bottom, itemsFor(picked.has(e.path) ? chosen : [e]))
+  }
+
   const keys = (ev: KeyboardEvent) => {
     const mod = ev.ctrlKey || ev.metaKey
     const at = rows.findIndex(r => r.path === anchor.current)
@@ -298,7 +309,7 @@ export function Files({ win }: { win: Win }) {
             <input name="path" aria-label="Folder" defaultValue={path} autoFocus onFocus={e => e.target.select()} onBlur={() => setTyping(false)} onKeyDown={e => e.key === 'Escape' && setTyping(false)} style={{ border: 0, boxShadow: 'none', minHeight: 0 }} />
           </form>
         ) : (
-          <div className="path" onClick={e => e.target === e.currentTarget && setTyping(true)} title="Click the empty part to type a path">
+          <div ref={trail} className="path" onClick={e => e.target === e.currentTarget && setTyping(true)} title="Click the empty part to type a path">
             {path && crumbs(path).map(c => <button key={c.path} type="button" onClick={() => go(c.path)}>{c.name}</button>)}
           </div>
         )}
@@ -327,7 +338,7 @@ export function Files({ win }: { win: Win }) {
           )}
           {!!rows.length && !error && (
             <table aria-multiselectable="true">
-              <thead><tr>{heading('name', 'Name')}{heading('size', 'Size', 'col-size right')}{heading('modified', 'Changed', 'col-date')}</tr></thead>
+              <thead><tr>{heading('name', 'Name')}{heading('size', 'Size', 'col-size right')}{heading('modified', 'Changed', 'col-date')}{touch && <th className="col-more" aria-label="More" />}</tr></thead>
               <tbody>
                 {rows.map(e => (
                   <tr key={e.path} aria-selected={picked.has(e.path)} className={e.hidden || (clip?.cut && clip.paths.includes(e.path)) ? 'faded' : undefined}
@@ -336,6 +347,7 @@ export function Files({ win }: { win: Win }) {
                     <td><div className="name"><Icon name={kindOf(e.name, e.dir)} /><span>{e.name}</span>{e.guarded && !locked && <Icon name="lock" />}</div></td>
                     <td className="right num nowrap col-size soft">{e.dir ? '' : size(e.size)}</td>
                     <td className="nowrap col-date soft">{when(e.modified)}</td>
+                    {touch && <td className="col-more"><button type="button" aria-label={`More for ${e.name}`} onClick={ev => more(ev, e)}>⋮</button></td>}
                   </tr>
                 ))}
               </tbody>
