@@ -76,6 +76,9 @@ func (s *Server) tools(r *http.Request, who auth.Agent, schemas *mcp.SchemaCache
 	if who.Change {
 		a.changeTools(srv)
 	}
+	if who.Run && c.Terminal {
+		a.runTools(srv)
+	}
 	return srv
 }
 

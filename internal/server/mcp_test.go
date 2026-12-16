@@ -331,3 +331,62 @@ func TestAgentsCanChangeFiles(t *testing.T) {
 		t.Errorf("%d changes in the logbook, want 8", by)
 	}
 }
+
+func TestAgentsCanRunCommands(t *testing.T) {
+	old := recheck
+	recheck = 200 * time.Millisecond
+	defer func() { recheck = old }()
+	g := newRig(t).setUp()
+	_, _, none := g.agent(auth.Agent{Label: "writer", All: true, Change: true})
+	if strings.Contains(strings.Join(none, " "), "run_command") {
+		t.Error("a key without it can run commands")
+	}
+	_, call, _ := g.agent(auth.Agent{Label: "runner", Run: true})
+	out, ok := call("run_command", m{"command": "echo hello; exit 4", "folder": g.root})
+	if !ok || !strings.Contains(out, "hello") || !strings.Contains(out, "Exit code 4") {
+		t.Errorf("run: %v %s", ok, out)
+	}
+	if e := g.s.Log.Recent(1)[0]; e.By != "runner" || e.What != "ran a command" || !strings.Contains(e.Note, "echo hello") {
+		t.Errorf("logbook: %+v", e)
+	}
+	if out, ok := call("run_command", m{"command": "echo hi", "folder": "relative"}); ok {
+		t.Errorf("a relative folder: %s", out)
+	}
+	wait := "sleep 30"
+	began := time.Now()
+	out, _ = call("run_command", m{"command": wait, "seconds": 1})
+	wantText(t, "a slow command", out, "Stopped after 1s")
+
+	go func() {
+		time.Sleep(time.Second)
+		for _, a := range g.s.Auth.Agents() {
+			g.s.Auth.RemoveAgent(a.ID)
+		}
+	}()
+	out, _ = call("run_command", m{"command": wait})
+	wantText(t, "a key taken away", out, "taken away")
+	if took := time.Since(began); took > 20*time.Second {
+		t.Errorf("stopping took %s", took)
+	}
+
+	g.s.Cfg.Update(func(c *config.Config) { c.Terminal = false })
+	_, call, tools := g.agent(auth.Agent{Label: "late", Run: true, All: true})
+	if strings.Contains(strings.Join(tools, " "), "run_command") {
+		t.Error("commands are offered where shells are turned off")
+	}
+	if out, ok := call("run_command", m{"command": "echo hi"}); ok {
+		t.Errorf("commands work where shells are turned off: %s", out)
+	}
+}
+
+func TestClipped(t *testing.T) {
+	var c clipped
+	for range 100 {
+		fmt.Fprint(&c, strings.Repeat("a", 1000))
+	}
+	fmt.Fprint(&c, "end")
+	s := c.String()
+	if len(s) > keepHead+keepTail+100 || !strings.HasSuffix(s, "end") || !strings.Contains(s, "left out here") {
+		t.Errorf("%d characters, ends %q", len(s), s[len(s)-20:])
+	}
+}

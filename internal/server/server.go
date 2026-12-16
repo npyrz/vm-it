@@ -51,6 +51,7 @@ type Server struct {
 	Changed func()
 
 	throttle *auth.Throttle
+	runs     chan struct{} // one for each command an agent is running
 }
 
 type ctxKey struct{}
@@ -59,6 +60,7 @@ func (s *Server) Handler() http.Handler {
 	if s.throttle == nil {
 		s.throttle = auth.NewThrottle()
 	}
+	s.runs = make(chan struct{}, maxRuns)
 	open := http.NewServeMux()
 	open.HandleFunc("GET /api/hello", s.hello)
 	open.HandleFunc("POST /api/setup", s.setup)
