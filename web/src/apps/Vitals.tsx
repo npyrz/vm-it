@@ -83,28 +83,32 @@ function Chart({ data, series, show, max }: { data: Sample[]; series: Series[]; 
   }, [])
   const H = 108
   // The last five minutes, placed by time: samples are further apart when
-  // nobody has been watching.
+  // nobody has been watching. The one just before that is kept too, so the
+  // line comes in from the left edge.
   const end = data.length ? new Date(data.at(-1)!.at).getTime() : 0
   const width = 5 * 60_000
   const pts = data.map(s => ({ s, x: w - ((end - new Date(s.at).getTime()) / width) * w })).filter((p, i, a) => p.x >= 0 || (a[i + 1]?.x ?? -1) >= 0)
   const top = max ?? niceTop(Math.max(0, ...pts.flatMap(p => series.map(q => q.of(p.s)))))
   const y = (v: number) => H - 2 - (v / top) * (H - 6)
-  const hit = at === undefined ? undefined : pts.reduce<(typeof pts)[0] | undefined>((a, p) => (!a || Math.abs(p.x - at) < Math.abs(a.x - at) ? p : a), undefined)
+  const hit = at === undefined ? undefined : pts.filter(p => p.x >= 0).reduce<(typeof pts)[0] | undefined>((a, p) => (!a || Math.abs(p.x - at) < Math.abs(a.x - at) ? p : a), undefined)
   const last = pts.at(-1)
   return (
     <div ref={el} className="chart" onPointerMove={e => setAt(e.clientX - e.currentTarget.getBoundingClientRect().left)} onPointerLeave={() => setAt(undefined)}>
       <svg viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`${series.map(s => `${s.name} ${last ? show(s.of(last.s)) : ''}`).join(', ')}. Last five minutes.`}>
         {[0.5].map(f => <line key={f} x1={0} x2={w} y1={y(top * f)} y2={y(top * f)} stroke="var(--rule)" />)}
         {!max && <text x={6} y={14} fill="var(--soft)" fontSize={11}>{show(top)}</text>}
-        {series.map(q => {
-          const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${y(q.of(p.s)).toFixed(1)}`).join('')
-          return (
-            <g key={q.name}>
-              {pts.length > 1 && series.length === 1 && <path d={`${line}L${w} ${H}L${pts[0]!.x.toFixed(1)} ${H}Z`} fill={q.colour} opacity={0.1} />}
-              <path d={line} fill="none" stroke={q.colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            </g>
-          )
-        })}
+        {/* An inner svg trims what it holds; the outer one lets the hover dot overlap the edge. */}
+        <svg width={w} height={H}>
+          {series.map(q => {
+            const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${y(q.of(p.s)).toFixed(1)}`).join('')
+            return (
+              <g key={q.name}>
+                {pts.length > 1 && series.length === 1 && <path d={`${line}L${w} ${H}L${pts[0]!.x.toFixed(1)} ${H}Z`} fill={q.colour} opacity={0.1} />}
+                <path d={line} fill="none" stroke={q.colour} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+              </g>
+            )
+          })}
+        </svg>
         {hit && <line x1={hit.x} x2={hit.x} y1={0} y2={H} stroke="var(--soft)" />}
         {hit && series.map(q => <circle key={q.name} cx={hit.x} cy={y(q.of(hit.s))} r={4} fill={q.colour} stroke="var(--paper)" strokeWidth={2} />)}
       </svg>
