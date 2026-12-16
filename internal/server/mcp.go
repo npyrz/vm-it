@@ -105,6 +105,9 @@ func addTool[In any](a *agent, srv *mcp.Server, t *mcp.Tool, f func(context.Cont
 			if code == http.StatusForbidden {
 				a.s.Log.Add(audit.Event{What: "tried to use " + t.Name, Note: msg.Error(), From: a.from, By: a.Label, Bad: true})
 			}
+			if errors.Is(err, files.ErrOutside) {
+				msg = errors.New("that path is outside the folders your key may open")
+			}
 			return nil, nil, msg
 		}
 		return res, nil, nil

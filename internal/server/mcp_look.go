@@ -53,7 +53,7 @@ func (a *agent) machineInfo(_ context.Context, _ struct{}) (*mcp.CallToolResult,
 	p("Processor: %s, %d threads, %.0f%% busy.", m.CPU, m.Threads, v.Now.CPU)
 	p("Memory: %s of %s in use.", human(int64(v.MemUsed)), human(int64(m.Memory)))
 	for _, d := range v.Disks {
-		p("Disk %s: %s free of %s.", d.Path, human(int64(d.Total-d.Used)), human(int64(d.Total)))
+		p("Disk %s has %s free of %s.", d.Path, human(int64(d.Total-d.Used)), human(int64(d.Total)))
 	}
 	if v.Battery != nil {
 		p("Battery: %d%%%s.", v.Battery.Percent, map[bool]string{true: ", plugged in"}[v.Battery.Plugged])
@@ -163,9 +163,15 @@ func (a *agent) listFolder(_ context.Context, in listIn) (*mcp.CallToolResult, e
 		}
 		return cmp.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
 	})
-	fmt.Fprintf(&b, "%s has %d entries", l.Path, len(l.Entries))
+	count := "nothing"
+	if n := len(l.Entries); n == 1 {
+		count = "1 entry"
+	} else if n > 1 {
+		count = fmt.Sprintf("%d entries", n)
+	}
+	fmt.Fprintf(&b, "%s has %s", l.Path, count)
 	if in.Name != "" {
-		fmt.Fprintf(&b, " with %q in their name", in.Name)
+		fmt.Fprintf(&b, " with %q in the name", in.Name)
 	}
 	if len(l.Entries) > maxEntries {
 		fmt.Fprintf(&b, ". These are the first %d; use name to narrow it down", maxEntries)

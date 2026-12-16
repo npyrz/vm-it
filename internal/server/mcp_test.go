@@ -183,7 +183,7 @@ func TestAgentsCanLook(t *testing.T) {
 	out, _ = call("list_folder", map[string]any{"path": work})
 	wantText(t, "list_folder", out, "3 entries", "b.txt", "live"+string(filepath.Separator)+"\t(read-only)")
 	out, _ = call("list_folder", map[string]any{"path": work, "name": "B.T"})
-	wantText(t, "list_folder by name", out, "1 entries", "b.txt")
+	wantText(t, "list_folder by name", out, "has 1 entry with", "b.txt")
 	out, _ = call("list_programs", map[string]any{"limit": 5})
 	wantText(t, "list_programs", out, "5 shown")
 	if out, ok := call("read_file", map[string]any{"path": filepath.Join(work, "b.txt"), "start": 2, "lines": 1}); !ok || !strings.HasPrefix(out, "two\n") || !strings.Contains(out, "start=3") {
@@ -200,6 +200,9 @@ func TestAgentsCanLook(t *testing.T) {
 		if out, ok := call("read_file", map[string]any{"path": p}); ok {
 			t.Errorf("read %s: %s", p, out)
 		}
+	}
+	if out, _ := call("read_file", map[string]any{"path": secret}); !strings.Contains(out, "folders your key may open") {
+		t.Errorf("a refusal doesn't say why: %s", out)
 	}
 	e := g.s.Log.Recent(1)[0]
 	if !e.Bad || e.By != "reader" || !strings.Contains(e.What, "read_file") {
