@@ -156,6 +156,17 @@ func TestInstall(t *testing.T) {
 	want(401, "GET", "/api/me", nil)
 	want(200, "POST", "/api/login", map[string]string{"password": "another password for the test"})
 
+	// Windows waits five seconds before restarting, so there's time to prove
+	// the button works and then call it off.
+	if runtime.GOOS == "windows" {
+		name, _ := os.Hostname()
+		want(400, "POST", "/api/power", map[string]string{"action": "restart", "name": "some other machine"})
+		want(200, "POST", "/api/power", map[string]string{"action": "restart", "name": name})
+		if out, err := exec.Command("shutdown", "/a").CombinedOutput(); err != nil {
+			t.Fatalf("no restart was on its way: %s", out)
+		}
+	}
+
 	vmit("stop")
 	answering(false)
 	vmit("start")
