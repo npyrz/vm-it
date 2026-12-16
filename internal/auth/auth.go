@@ -70,6 +70,7 @@ type state struct {
 	SetupCode string   `json:"setupCode,omitempty"`
 	Tokens    []Token  `json:"tokens,omitempty"`
 	SSHKeys   []SSHKey `json:"sshKeys,omitempty"`
+	Agents    []Agent  `json:"agents,omitempty"`
 }
 
 // Store holds the secrets. It re-reads its file when another process changes
@@ -194,14 +195,14 @@ func (s *Store) Setup(code, password string) error {
 	})
 }
 
-// SetPassword replaces the password and signs every browser and app out.
+// SetPassword replaces the password and signs every browser, app and agent out.
 func (s *Store) SetPassword(password string) error {
 	if err := checkPassword(password); err != nil {
 		return err
 	}
 	hash := hashPassword(password)
 	return s.change(func(st *state) error {
-		st.Password, st.SetupCode, st.Tokens = hash, "", nil
+		st.Password, st.SetupCode, st.Tokens, st.Agents = hash, "", nil, nil
 		return nil
 	})
 }
