@@ -63,7 +63,9 @@ func (a *agent) machineInfo(_ context.Context, _ struct{}) (*mcp.CallToolResult,
 	}
 
 	p("\nWhat your key, %q, allows:", a.Label)
-	if a.All {
+	if roots := c.Files.Roots; a.All && len(roots) > 0 {
+		p("- Folders: %s, and nothing outside.", strings.Join(roots, ", "))
+	} else if a.All {
 		p("- Folders: all that this account can open, except vmit's own.")
 	} else {
 		p("- Folders: %s, and nothing outside.", cmp.Or(strings.Join(a.Folders, ", "), "none"))

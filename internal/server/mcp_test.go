@@ -213,6 +213,24 @@ func TestAgentsCanLook(t *testing.T) {
 	}
 }
 
+func TestAnAgentStaysInTheMachinesOwnFolders(t *testing.T) {
+	g := newRig(t).setUp()
+	in, out := g.file("work/a.txt", "fine"), g.file("private/key.txt", "secret")
+	g.s.Cfg.Update(func(c *config.Config) { c.Files.Roots = []string{filepath.Dir(in)} })
+	_, call, _ := g.agent(auth.Agent{Label: "all", All: true, Change: true})
+	if got, ok := call("read_file", map[string]any{"path": in}); !ok {
+		t.Error(got)
+	}
+	if got, ok := call("read_file", map[string]any{"path": out}); ok {
+		t.Error(got)
+	}
+	if got, ok := call("write_file", map[string]any{"path": filepath.Join(filepath.Dir(out), "b.txt"), "text": "x"}); ok {
+		t.Error(got)
+	}
+	got, _ := call("machine_info", nil)
+	wantText(t, "machine_info", got, "Folders: "+filepath.Dir(in)+", and nothing outside")
+}
+
 func TestReadText(t *testing.T) {
 	read := func(s string, start, count int, end bool) string {
 		body, note, err := readText(strings.NewReader(s), int64(len(s)), start, count, end)

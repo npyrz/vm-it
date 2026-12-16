@@ -178,6 +178,13 @@ func TestAddUseAndRemoveAMachine(t *testing.T) {
 	if s := d.want(200, "POST", "/m/"+id+"/api/files/do", m{"do": "mkdir", "path": filepath.Join(a.root, "new")}); s == "" {
 		t.Fatal(s)
 	}
+	var made struct{ Key string }
+	json.Unmarshal([]byte(d.want(200, "POST", "/m/"+id+"/api/agents", m{"label": "helper", "folders": []string{a.root}, "password": pass})), &made)
+	agents := a.s.Auth.Agents()
+	if s := d.want(200, "GET", "/m/"+id+"/api/agents", nil); made.Key == "" || len(agents) != 1 || !strings.Contains(s, "helper") {
+		t.Fatal(s)
+	}
+	d.want(200, "DELETE", "/m/"+id+"/api/agents/"+agents[0].ID, nil)
 	for _, p := range []string{"login", "logout", "pair", "setup"} {
 		d.want(404, "POST", "/m/"+id+"/api/"+p, m{})
 	}

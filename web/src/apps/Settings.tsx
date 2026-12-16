@@ -130,6 +130,7 @@ function SSH() {
 
 const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean)
 
+const guide = 'https://github.com/npyrz/vm-it/blob/main/docs/ai-agents.md'
 const allows = (a: Agent) => [
   a.allFolders ? 'Opens every folder' : 'Opens ' + a.folders.join(', '), a.change && 'changes files', a.run && 'runs commands',
 ].filter(Boolean).join(', ')
@@ -157,7 +158,7 @@ function Agents() {
   if (made) return <NewKey secret={made.key} agent={made.agent} done={() => setMade(undefined)} />
   return (
     <div className="stack">
-      <Head title="AI agents">Let an agent such as Claude Code, Codex or T3 Code look after this machine for you. Each one gets a key of its own, which does only what you tick here.</Head>
+      <Head title="AI agents">Let an agent such as Claude Code, Codex or T3 Code look after this machine for you. Each one gets a key of its own, which does only what you tick here. <a href={guide} target="_blank" rel="noreferrer">Guide</a></Head>
       <Problem>{list.error}</Problem>
       {!!list.data?.length && <ul className="list">{list.data.map(a => (
         <li key={a.id}><div><strong>{a.label}</strong><br /><span className="soft">{allows(a)}. {a.used ? `Last used ${ago(a.used)}` : 'Not used yet'}</span></div>
@@ -195,7 +196,7 @@ function NewKey({ secret, agent, done }: { secret: string; agent: Agent; done: (
   return (
     <div className="stack" ref={top} tabIndex={-1}>
       <Head title={`The key for ${agent.label}`}>Copy what you need now. The key isn't shown again, and whoever has it can use it, so keep it out of chats and shared files.</Head>
-      {url.startsWith('http://127.') && <p className="problem">vmit can't be reached over Tailscale on this machine, so this address only works for agents running on the machine itself.</p>}
+      {url.startsWith('http://127.') && <p className="problem">vmit can't be reached over Tailscale here, so this address only works for agents on the machine itself. On a home network, agents elsewhere can use <code>vmit mcp</code>: see <a href={guide} target="_blank" rel="noreferrer">the guide</a>.</p>}
       <Copy label="Claude Code" text={how.claude}>Run this in a terminal. Add <code>--scope user</code> to have it in every project.</Copy>
       <Copy label="Codex" text={how.codex}>Add this to <code>~/.codex/config.toml</code>.</Copy>
       <Copy label="Apps that take JSON" text={how.json}>Most other agents have a settings file with an <code>mcpServers</code> part.</Copy>

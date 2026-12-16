@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -80,7 +81,7 @@ func Untrusted(err error) (fingerprint string, is bool) {
 
 // Add tries the key and then keeps the machine. It returns what the key allows.
 func (j *Join) Add(ctx context.Context, m Machine, key string) (string, error) {
-	m.Name = strings.TrimSpace(m.Name)
+	m.Name = oneLine(m.Name)
 	if m.Name == "" {
 		return "", errors.New("it needs a name")
 	}
@@ -95,6 +96,16 @@ func (j *Join) Add(ctx context.Context, m Machine, key string) (string, error) {
 	}
 	_, _, err = j.store.add(m, key)
 	return allows(names), err
+}
+
+// oneLine makes a name short and plain. A machine picks its own, and the agent
+// reads it.
+func oneLine(s string) string {
+	s = strings.Join(strings.FieldsFunc(s, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }), " ")
+	if r := []rune(s); len(r) > 40 {
+		s = strings.TrimSpace(string(r[:40]))
+	}
+	return s
 }
 
 func (j *Join) Remove(name string) error {
@@ -174,6 +185,9 @@ func (k *keyed) better(err error) error {
 	return cmp.Or(k.problem, err)
 }
 
+// plain is better, but never in the machine's own words.
+func (k *keyed) plain() error { return k.better(errOddReply) }
+
 // connect starts afresh each time. It costs a moment, and in return a machine
 // may restart, move networks or take the key away without anything going stale.
 func (j *Join) connect(ctx context.Context, m Machine, key string) (*mcp.ClientSession, *keyed, error) {
@@ -189,7 +203,7 @@ func (j *Join) connect(ctx context.Context, m Machine, key string) (*mcp.ClientS
 		HTTPClient: &http.Client{Transport: k, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}, nil)
 	if err != nil {
-		return nil, k, k.better(err)
+		return nil, k, k.plain()
 	}
 	return s, k, nil
 }
@@ -204,7 +218,7 @@ func (j *Join) tools(ctx context.Context, m Machine, key string) ([]string, erro
 	defer cancel()
 	l, err := s.ListTools(ctx, nil)
 	if err != nil {
-		return nil, k.better(err)
+		return nil, k.plain()
 	}
 	names := []string{}
 	for _, t := range l.Tools {
