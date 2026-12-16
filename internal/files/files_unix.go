@@ -5,6 +5,7 @@ package files
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,3 +44,6 @@ func driveName(root string) string {
 
 // evalLinks returns where path really leads.
 func evalLinks(path string) (string, error) { return filepath.EvalSymlinks(path) }
+
+// openRead opens a file without getting in anyone's way.
+func openRead(path string) (*os.File, error) { return os.Open(path) }

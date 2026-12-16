@@ -46,6 +46,8 @@ Everything on the spare machine is one Go program with no dependencies: the API,
 
 **Files it serves can't run.** A web page stored on the machine would be dangerous if the browser ran it as part of vmit. Only pictures, video, sound and plain text are shown; everything else downloads. On top of that, every file is sent with rules that tell the browser not to run anything in it.
 
+**It stays out of the way.** It runs at a lower priority than normal programs, and looks at the machine's vitals every 2 seconds while someone's watching and every 30 otherwise. On Windows, opening a file normally stops other programs from renaming or deleting it. vmit opens files so that it doesn't, so downloading a folder can't trip up the program that's writing to it. (SFTP is the exception: it uses the normal way.)
+
 **The desktop app doesn't trust the machines.** It always uses its own copy of the interface, and only passes API calls on. It removes everything from the answers that it doesn't need, such as cookies, redirects and scripts. If one machine is broken into, that machine can't get at the others through the app. The app's own server listens only on your computer and needs a one-time key to open.
 
 **Plain HTTP is checked, not assumed.** Before the app sends a password or key without HTTPS, it checks that the connection really leaves through the Tailscale interface. The address alone isn't enough: 100.64.0.0/10 is also used by internet providers.

@@ -268,7 +268,7 @@ func openRegular(p string) (*os.File, fs.FileInfo, error) {
 	if !info.Mode().IsRegular() {
 		return nil, nil, errors.New("that isn't a regular file")
 	}
-	f, err := os.Open(p)
+	f, err := openRead(p)
 	return f, info, err
 }
 
@@ -444,7 +444,7 @@ func copyTree(src, dst string) error {
 }
 
 func copyFile(src, dst string, info fs.FileInfo) error {
-	in, err := os.Open(src)
+	in, err := openRead(src)
 	if err != nil {
 		return err
 	}
@@ -514,7 +514,7 @@ func zipTree(z *zip.Writer, root, base string) error {
 			_, err := z.CreateHeader(h)
 			return err
 		}
-		f, err := os.Open(p)
+		f, err := openRead(p)
 		if err != nil {
 			return nil
 		}
